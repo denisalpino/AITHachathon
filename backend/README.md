@@ -89,37 +89,6 @@ cp .env.example .env
 docker compose up --build
 ```
 
-# Project documentation
-
-The project documentation is generated using Sphinx and is located in the `docs` directory. The main entry point for the documentation is `index.rst`. To build the documentation, follow these steps:
-
-1. Sync the documentation dependencies:
-```bash
-uv sync --group docs
-```
-2. Generate automatic programmatic API documentation:
-```bash
-uv run sphinx-apidoc -o docs/api app core calculator;
-```
-
-3. Build the documentation:
-```bash
-uv run sphinx-build -b html docs docs/_build/html
-```
-
-4. Serve the documentation locally:
-```bash
-cd docs/_build/html
-uv run python -m http.server 8880
-```
-
-**Or just up docker compose:**
-```bash
-docker compose up --build docs
-```
-
-Documentation will be available at `http://localhost:${DOCS_PORT}`. `DOCS_PORT` can be set in the `.env` file, default is `8880`.
-
 # Project linting rules
 
 The project uses [ruff](https://github.com/astral-sh/ruff) for linting and formatting. The configuration is defined in the `pyproject.toml` file. To ensure consistent code style, please run the linter before committing changes.
@@ -133,17 +102,6 @@ uv run ruff check
 ```bash
 uv run ruff format
 ```
-
-# Project testing rules
-
-The project uses [pytest](https://docs.pytest.org/en/stable/) for testing. Tests are located in the `tests` directory. To run the tests, use the following command:
-
-1. To run tests and check coverage:
-```bash
-uv run pytest
-```
-
-By default, pytest will fail if any test fails or if overall coverage is below 80%. You can adjust these settings in the `pyproject.toml` file under the `[tool.pytest.ini_options]` section.
 
 # Project dependency management
 
