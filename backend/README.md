@@ -44,6 +44,10 @@ cp .env.example .env
 
 ...
 
+## How to use YandexGPT with LangChain
+
+Check out example [`scripts/yandex_gpt_langchain_example.py`](scripts/yandex_gpt_langchain_example.py) for a basic usage. For more info, refer to [LangChain YandexGPT docs](https://python.langchain.com/docs/integrations/llms/yandex/) and [Yandex Cloud foundation models docs](https://yandex.cloud/ru/docs/foundation-models/).
+
 # Deployment setup
 
 1. Ensure you have Docker installed on your machine.
