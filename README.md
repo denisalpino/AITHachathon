@@ -2,7 +2,7 @@
 
 This repository contains the code and resources for the AITHachathon project.
 
-**For now there is template app**
+**THIS IS TEMPLATE REPOSITORY with example of application structure**
 
 # Deployment
 
