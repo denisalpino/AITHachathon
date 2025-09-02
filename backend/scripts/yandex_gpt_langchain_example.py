@@ -13,7 +13,7 @@ from core.logging import setup_logger
 
 
 async def main():
-    logger = await setup_logger()
+    logger = await setup_logger(__name__)
 
     template = "What is the capital of {country}?"
     prompt = PromptTemplate.from_template(template)
@@ -28,6 +28,8 @@ async def main():
     country = "Russia"
     response = llm_chain.invoke(country)
     await logger.info(f"Response: {response}")
+
+    await logger.shutdown()
 
 
 if __name__ == "__main__":
