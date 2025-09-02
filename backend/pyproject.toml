@@ -3,7 +3,12 @@ name = "backend"
 version = "0.1.0"
 description = "Add your description here"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "langchain>=0.3.27",
+    "langchain-community>=0.3.29",
+    "loguru>=0.7.3",
+    "yandexcloud>=0.358.0",
+]
 
 [dependency-groups]
 dev = [
