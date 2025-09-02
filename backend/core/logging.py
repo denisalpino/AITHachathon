@@ -1,97 +1,95 @@
 """
 Logging utilities for the application.
 
-Configures the logging settings and provides a logger instance.
+Configures the logging settings and provides a logger instance using aiologger for asynchronous logging.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import sys
 
-from loguru import _Logger
-from loguru import logger as _logger
+from aiologger import Logger
+from aiologger.handlers.streams import AsyncStreamHandler
+from aiologger.formatters.base import Formatter
 
 
 class InterceptHandler(logging.Handler):
     """
     A custom logging handler.
 
-    Intercepts standard logging messages and redirects them to the loguru logger.
+    Intercepts standard logging messages and redirects them to the aiologger logger.
     """
+
+    def __init__(self, logger: Logger):
+        super().__init__()
+        self.logger = logger
 
     def emit(self, record: logging.LogRecord) -> None:
         """
-        Emit a log record by converting it to a Loguru log message.
+        Emit a log record by converting it to an aiologger log message.
 
         Args:
             record (logging.LogRecord): The log record to emit.
-
-        Raises:
-            KeyError: If the log level is not recognized.
-            AttributeError: If the record does not have the expected attributes.
-            Exception: For any other unexpected errors during logging.
         """
-        # Get the level of the record, defaulting to the numeric level if not found
-        try:
-            level = _logger.level(record.levelname).name
+        # Map standard levels to aiologger levels
+        level_map = {
+            logging.DEBUG: "debug",
+            logging.INFO: "info",
+            logging.WARNING: "warning",
+            logging.ERROR: "error",
+            logging.CRITICAL: "critical",
+        }
+        level = level_map.get(record.levelno, "info")
 
-        # If the level is not found, use the numeric level directly
-        except KeyError:
-            level = record.levelno
+        # Get the message
+        message = record.getMessage()
 
-        # Get the current frame and adjust the depth to skip this handler's frame
-        frame, depth = logging.currentframe(), 2
-        while frame and frame.f_code.co_filename == logging.__file__:
-            frame = frame.f_back  # type: ignore
-            depth += 1
-
-        # Log the message using Loguru, passing the level and the message
-        _logger.opt(depth=depth, exception=record.exc_info).log(level, record.getMessage())
+        # Use asyncio to run the async log call
+        asyncio.create_task(
+            self.logger.log(level, message, extra={"exc_info": record.exc_info})
+        )
 
 
-def setup_logging(level: str = "INFO") -> None:
+async def setup_logger(level: str = "INFO") -> Logger:
     """
-    Set up the logging configuration for the application.
+    Set up the logging configuration for the application asynchronously.
 
     Args:
         level (str): The logging level to set. Defaults to "INFO".
-    """
-    # Remove any existing handlers from the loguru logger
-    _logger.remove()
 
-    # Add a new handler to log to stdout with the specified level and format
-    _logger.add(
-        sys.stdout,
-        colorize=True,
-        backtrace=False,
-        diagnose=False,
-        level=level.upper(),
-        format=(
-            "<green>{time:YYYY-MM-DD HH:mm:ss.SSS}</green> | "
-            "<level>{level: <8}</level> | "
-            "<cyan>{module}</cyan>:<cyan>{function}</cyan>:<cyan>{line}</cyan> - "
-            "<level>{message}</level>"
-        ),
+    Returns:
+        Logger: The configured aiologger instance.
+    """
+    # Create aiologger instance
+    logger = Logger(name="app_logger")
+
+    # Set level
+    logger.level = getattr(logging, level.upper())
+
+    # Create formatter without colors
+    formatter = Formatter(
+        fmt="{asctime} | {levelname: <8} | {module}:{funcName}:{lineno} - {message}",
+        datefmt="%Y-%m-%d %H:%M:%S.%f",
+        style="{",
     )
 
-    # Set up the standard logging to use the custom InterceptHandler
-    logging.basicConfig(handlers=[InterceptHandler()], level=0, force=True)
+    # Add async handler to stdout
+    handler = AsyncStreamHandler(stream=sys.stdout, formatter=formatter)
+    logger.add_handler(handler)
 
-    # Disable propagation for specific loggers to prevent duplicate logs
+    # Set up standard logging to use the custom InterceptHandler
+    intercept_handler = InterceptHandler(logger)
+    logging.basicConfig(handlers=[intercept_handler], level=0, force=True)
+
+    # Disable propagation for specific loggers
     for name in ("uvicorn", "uvicorn.error", "uvicorn.access", "fastapi"):
-        logging.getLogger(name).handlers = [InterceptHandler()]
-        logging.getLogger(name).propagate = False
+        std_logger = logging.getLogger(name)
+        std_logger.handlers = [intercept_handler]
+        std_logger.propagate = False
+
+    return logger
 
 
-def get_logger(module_name: str) -> _Logger:
-    """
-    Get a logger instance for the specified module.
-
-    Args:
-        module_name (str): The name of the module for which to get the logger.
-    """
-    return _logger.bind(module=module_name)
-
-
-__all__ = ["get_logger", "setup_logging"]
+__all__ = ["setup_logger"]
