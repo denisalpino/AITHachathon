@@ -1,51 +1,23 @@
 # Backend
 
-This folder contains the backend code for the project, which is built using Python and FastAPI. It includes the main application logic, API endpoints, and database interactions.
+This folder contains the backend code for the project, which is built using ...
 
 # Technology stack
 
-- **Python**: The primary programming language used for the backend.
-- **FastAPI**: A modern, fast (high-performance) web framework for building APIs
-- **Uvicorn**: An ASGI server for running FastAPI applications.
-- **UV**: A tool for managing Python dependencies and virtual environments.
-- **Pytest**: A testing framework for writing and running tests.
-- **Ruff**: A linter and formatter for Python code, used to ensure code quality and consistency.
-- **Sphinx**: A documentation generator for Python projects.
-- **Docker**: Containerization platform for deploying the application.
-- **Docker Compose**: Tool for defining and running multi-container Docker applications.
+...
 
 # Project structure
 
 ```plaintext
 .
-├── app # FastAPI application code
-│   ├── __init__.py
-│   └── main.py
-├── calculator # Example module for calculator functionality
-│   ├── calculator.py
-│   └── __init__.py
-├── core # Core application settings and utilities
-│   ├── __init__.py
-│   ├── logging.py
-│   └── settings.py
-├── docs # Documentation files
-│   ├── conf.py # Sphinx configuration file
-│   ├── api # Programmatic API documentation
-│   ├── index.rst # Main documentation index file
-│   ├── quickstart.rst # Quickstart guide for the backend service
-│   ├── app.rst # Documentation for the FastAPI application
-│   ├── calculator.rst # Documentation for the calculator module
-│   └── core.rst # Documentation for core utilities
 ├── docker-compose.yaml # Docker Compose file for orchestrating backend services
 ├── dockerfile # Dockerfile for building the backend service
 ├── notebooks # Jupyter notebooks for data analysis or exploration
 ├── pyproject.toml # Project configuration file
 ├── README.md # Documentation for the backend service
 ├── scripts # Utility scripts for various tasks
-├── tests # Unit and integration tests
-│   ├── app # Tests for the FastAPI application
-│   └── calculator # Tests for the calculator module
-└── uv.lock # Lock file for uv dependencies
+├── uv.lock # Lock file for uv dependencies
+...
 ```
 
 # Development Setup
@@ -70,10 +42,7 @@ uv sync --dev
 cp .env.example .env
 ```
 
-5. To run the FastAPI application:
-```bash
-uv run uvicorn app.main:app --reload
-```
+...
 
 # Deployment setup
 

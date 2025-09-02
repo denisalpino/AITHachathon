@@ -2,9 +2,6 @@ services:
   backend:
     build: 
       context: .
-      dockerfile: dockerfile.app
     env_file:
       - .env
-    ports:
-      - "${APP_PORT}:${APP_PORT}"
     restart: unless-stopped
