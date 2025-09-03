@@ -45,7 +45,7 @@ class YandexGPTSettings(BaseSettings):
 
 class LangfuseSettings(BaseSettings):
     """
-    Setting for LangFuse AI-tracing integration
+    Settings for LangFuse AI-tracing integration
 
     Attributes:
         public_key (Optional[str]): Public key for LangFuse API.
