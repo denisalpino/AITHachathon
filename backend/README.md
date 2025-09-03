@@ -44,9 +44,36 @@ cp .env.example .env
 
 ...
 
+
 ## How to use YandexGPT with LangChain
 
 Check out example [`scripts/yandex_gpt_langchain_example.py`](scripts/yandex_gpt_langchain_example.py) for a basic usage. For more info, refer to [LangChain YandexGPT docs](https://python.langchain.com/docs/integrations/llms/yandex/) and [Yandex Cloud foundation models docs](https://yandex.cloud/ru/docs/foundation-models/).
+
+## How to use YandexGPT with LangGraph
+
+Check out example [`backend/scripts/langgraph_with_langfuse_tracing_example.py`](backend/scripts/langgraph_with_langfuse_tracing_example.py) for a basic usage. For more info, refer to [LangGraph docs](https://langchain-ai.github.io/langgraph/tutorials/introduction/) and [Yandex Cloud's AI agent guide](https://yandex.cloud/ru/docs/foundation-models/tutorials/create-ai-agent-function). It worth to mention that due to lack of tools support in langchain_community's YandexGPT wrappers, we are using ChatOpenAI wrapper over YandexGPT openai-like api.
+
+## How to trace you agentic workflow using LangFuse
+
+Check out example [`backend/scripts/langgraph_with_langfuse_tracing_example.py`](backend/scripts/langgraph_with_langfuse_tracing_example.py) for basic tracing setup. Before starting this script make sure to set up LangFuse-related `.env` variables, start docker-compose for with langfuse services and obtain secret and public keys, then set them in the `.env` file. Here is step-by step guide:
+
+1. Set up LangFuse-related `.env` variables:
+   - Copy `.env.example` to `.env`:
+   ```bash
+   cp .env.example .env
+   ```
+   - Update the `.env` file with your LangFuse credentials.
+
+2. Start Docker Compose for LangFuse services:
+```bash
+docker-compose up -d
+```
+
+3. Obtain LangFuse secret and public keys:
+   - Go to the LangFuse UI (http://localhost:3000) and create a project.
+   - Copy the public and secret keys and paste them into the `.env` file.
+
+4. Use obtained keys in your local setup or for tracing from docker container of backend app.
 
 # Deployment setup
 
