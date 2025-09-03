@@ -178,8 +178,6 @@ class Settings(BaseSettings):
         yandex_gpt (YandexGPTSettings): Instance of YandexGPTSettings containing Yandex GPT API settings.
         yandex_embedder (YandexEmbedderSettings): Instance of YandexEmbedderSettings containing Yandex Embedder API settings.
         langfuse (LangfuseSettings): Instance of LangfuseSettings containing LangFuse API settings.
-        openai_llm (OpenAILLMSettings): Instance of OpenAILLMSettings containing OpenAI LLM settings.
-        openai_embedder (OpenAIEmbedderSettings): Instance of OpenAIEmbedderSettings containing OpenAI Embedder settings.
         qdrant (QdrantSettings): Instance of QdrantSettings containing Qdrant settings.
         neo4j (Neo4jSettings): Instance of Neo4jSettings containing Neo4j settings.
         mem0 (Mem0Settings): Instance of Mem0Settings containing Mem0 settings.
