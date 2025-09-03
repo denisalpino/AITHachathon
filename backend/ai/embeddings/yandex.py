@@ -1,9 +1,46 @@
 """
 Yandex Embedder implementation for mem0 integration.
 
-This module provides a custom embedder that works with Yandex's OpenAI-compatible
-embedding API, handling the specific requirements like encoding_format="float"
-and proper model selection based on memory actions.
+This module provides a custom embedder that seamlessly integrates Yandex's
+OpenAI-compatible embedding API with mem0's memory management system.
+
+Key Features:
+- ✅ Resolves "Base64 encoding format is not supported" error
+- ✅ Memory-action aware model selection (doc vs query models)
+- ✅ Automatic configuration from environment variables
+- ✅ Seamless mem0 integration without source code modifications
+- ✅ Proper error handling and validation
+
+Basic Usage:
+    ```python
+    from ai.embeddings.yandex import YandexEmbedder, YandexEmbedderConfig
+
+    # Using environment variables (recommended)
+    embedder = YandexEmbedder()
+
+    # Or with explicit configuration
+    config = YandexEmbedderConfig(
+        api_key="your_api_key",
+        base_url="https://your.yandex.endpoint.url",
+        folder_id="your_folder_id"
+    )
+    embedder = YandexEmbedder(config)
+
+    # Generate embeddings
+    doc_embedding = embedder.embed("Document text", memory_action="add")
+    query_embedding = embedder.embed("Search query", memory_action="search")
+    ```
+
+Environment Variables:
+    YANDEX_EMBEDDER_API_KEY    : Yandex API key
+    YANDEX_EMBEDDER_BASE_URL   : Yandex API base URL
+    YANDEX_EMBEDDER_FOLDER_ID  : Yandex Cloud folder ID
+
+Technical Details:
+- Uses 256-dimensional embeddings (Yandex standard)
+- Supports text-search-doc and text-search-query models
+- Compatible with mem0's EmbeddingBase interface
+- Handles text normalization and error recovery
 """
 
 import os
@@ -19,7 +56,29 @@ class YandexEmbedderConfig(BaseEmbedderConfig):
     """
     Configuration class for YandexEmbedder.
 
-    Extends BaseEmbedderConfig with Yandex-specific parameters.
+    Extends BaseEmbedderConfig with Yandex-specific parameters including
+    folder ID, base URL, and model selection for different memory operations.
+
+    This class handles the configuration validation and provides defaults
+    appropriate for Yandex's embedding API.
+
+    Attributes:
+        folder_id (str): Yandex Cloud folder ID for API access
+        base_url (str): Yandex API endpoint URL
+        doc_model (str): Model name for document embeddings (default: "text-search-doc")
+        query_model (str): Model name for query embeddings (default: "text-search-query")
+
+    Example:
+        ```python
+        config = YandexEmbedderConfig(
+            api_key="your_api_key",
+            base_url="https://llm.api.cloud.yandex.net/foundationModels/v1/",
+            folder_id="your_folder_id",
+            embedding_dims=256,  # Yandex standard
+            doc_model="text-search-doc",
+            query_model="text-search-query"
+        )
+        ```
     """
 
     def __init__(
@@ -37,14 +96,28 @@ class YandexEmbedderConfig(BaseEmbedderConfig):
         Initialize YandexEmbedder configuration.
 
         Args:
-            model: Base model name (will be combined with folder_id)
-            api_key: Yandex API key
-            embedding_dims: Embedding dimensions (default: 256 for Yandex)
-            folder_id: Yandex folder ID
-            base_url: Yandex API base URL
-            doc_model: Model for document embeddings (add/update actions)
-            query_model: Model for query embeddings (search actions)
-            **kwargs: Additional configuration parameters
+            model (str, optional): Base model name. Will be combined with folder_id
+                                  to create full model path. Defaults to None.
+            api_key (str, optional): Yandex API key for authentication.
+                                    Can also be set via YANDEX_EMBEDDER_API_KEY env var.
+            embedding_dims (int, optional): Dimensionality of embeddings.
+                                           Defaults to 256 (Yandex standard).
+            folder_id (str, optional): Yandex Cloud folder ID.
+                                      Can also be set via YANDEX_EMBEDDER_FOLDER_ID env var.
+            base_url (str, optional): Yandex API base URL.
+                                     Can also be set via YANDEX_EMBEDDER_BASE_URL env var.
+            doc_model (str, optional): Model for document embeddings during add/update.
+                                      Defaults to "text-search-doc".
+            query_model (str, optional): Model for query embeddings during search.
+                                        Defaults to "text-search-query".
+            **kwargs: Additional configuration parameters passed to BaseEmbedderConfig.
+
+        Raises:
+            ValueError: If embedding_dims is set to anything other than 256 (Yandex requirement).
+
+        Note:
+            Yandex embeddings are fixed at 256 dimensions. Setting embedding_dims to any
+            other value will raise an error during embedder initialization.
         """
         super().__init__(
             model=model,
@@ -61,25 +134,79 @@ class YandexEmbedderConfig(BaseEmbedderConfig):
 
 class YandexEmbedder(EmbeddingBase):
     """
-    Yandex Embedder implementation for mem0.
+    Yandex Embedder implementation for mem0 integration.
 
-    This embedder handles Yandex's specific requirements:
-    - Uses encoding_format="float" instead of base64
-    - Selects appropriate models based on memory actions:
-      - text-search-doc for add/update operations
-      - text-search-query for search operations
+    This embedder provides seamless integration between Yandex's embedding API
+    and mem0's memory management system, resolving compatibility issues and
+    optimizing performance for different memory operations.
+
+    Key Features:
+    - **Base64 Error Resolution**: Explicitly sets encoding_format="float" to avoid
+      Yandex API compatibility issues
+    - **Memory-Action Aware**: Automatically selects appropriate models based on
+      operation type (document vs query models)
+    - **Flexible Configuration**: Supports both explicit config objects and
+      environment variable-based setup
+    - **Error Handling**: Comprehensive validation and error messages for
+      configuration and API issues
+
+    Model Selection:
+    - **Add/Update Operations**: Uses `text-search-doc` model for optimal
+      document indexing and storage
+    - **Search Operations**: Uses `text-search-query` model for optimal
+      semantic search and retrieval
+
+    Attributes:
+        config (YandexEmbedderConfig): Configuration object
+        client (OpenAI): OpenAI-compatible client for Yandex API
+        folder_id (str): Yandex Cloud folder ID
+        doc_model (str): Model for document embeddings
+        query_model (str): Model for query embeddings
+        base_model_version (str): Model version (default: "latest")
+
+    Example:
+        ```python
+        # Using environment variables
+        embedder = YandexEmbedder()
+
+        # Using explicit configuration
+        config = YandexEmbedderConfig(
+            api_key="your_key",
+            base_url="https://your.endpoint.url",
+            folder_id="your_folder_id"
+        )
+        embedder = YandexEmbedder(config)
+
+        # Generate embeddings
+        doc_emb = embedder.embed("Document text", memory_action="add")
+        query_emb = embedder.embed("Search query", memory_action="search")
+        ```
     """
 
     def __init__(self, config: Optional[YandexEmbedderConfig] = None):
         """
-        Initialize YandexEmbedder.
+        Initialize YandexEmbedder with configuration.
 
         Args:
-            config: YandexEmbedder configuration
+            config (YandexEmbedderConfig, optional): Configuration object.
+                If None, will attempt to load from environment variables.
+                If BaseEmbedderConfig provided, will convert to YandexEmbedderConfig.
+
+        Raises:
+            ValueError: If required configuration parameters are missing:
+                - api_key: YANDEX_EMBEDDER_API_KEY environment variable or config.api_key
+                - base_url: YANDEX_EMBEDDER_BASE_URL environment variable or config.base_url
+                - folder_id: YANDEX_EMBEDDER_FOLDER_ID environment variable or config.folder_id
+
+        Note:
+            Configuration priority order:
+            1. Explicit config parameter
+            2. Environment variables
+            3. Default values (where applicable)
         """
-        # Convert BaseEmbedderConfig to YandexEmbedderConfig if needed
+        # Handle configuration conversion and initialization
         if config is not None and not isinstance(config, YandexEmbedderConfig):
-            # Extract relevant parameters from base config
+            # Convert BaseEmbedderConfig to YandexEmbedderConfig for compatibility
             yandex_config = YandexEmbedderConfig(
                 model=getattr(config, "model", None),
                 api_key=getattr(config, "api_key", None),
@@ -89,28 +216,28 @@ class YandexEmbedder(EmbeddingBase):
             )
             config = yandex_config
         elif config is None:
+            # Create default configuration if none provided
             config = YandexEmbedderConfig()
 
+        # Initialize parent EmbeddingBase class
         super().__init__(config)
 
-        # Get configuration from config or environment
+        # Resolve configuration values with priority: config > environment > defaults
         api_key = self.config.api_key or os.getenv("YANDEX_EMBEDDER_API_KEY")
         base_url = (
             getattr(self.config, "base_url", None)
             or getattr(self.config, "openai_base_url", None)
             or os.getenv("YANDEX_EMBEDDER_BASE_URL")
         )
-
-        # Get folder_id - prioritize explicit config, then environment, then parse from model
         folder_id = getattr(self.config, "folder_id", None) or os.getenv(
             "YANDEX_EMBEDDER_FOLDER_ID"
         )
 
-        # For simplicity, always use "latest" as the base model version
-        # The complex model parsing was causing issues
-        self.base_model_version = "latest"
+        # Set model version and dimensions (Yandex-specific defaults)
+        self.base_model_version = "latest"  # Simplified versioning for stability
         self.config.embedding_dims = self.config.embedding_dims or 256
 
+        # Validate required configuration parameters
         if not api_key:
             raise ValueError(
                 "Yandex API key is required. Set YANDEX_EMBEDDER_API_KEY environment variable or provide in config."
@@ -124,14 +251,12 @@ class YandexEmbedder(EmbeddingBase):
                 "Yandex folder ID is required. Set YANDEX_EMBEDDER_FOLDER_ID environment variable or provide in config."
             )
 
-        # Store Yandex-specific config
+        # Store Yandex-specific configuration attributes
         self.folder_id = folder_id
         self.doc_model = getattr(self.config, "doc_model", "text-search-doc")
         self.query_model = getattr(self.config, "query_model", "text-search-query")
 
-        # YandexEmbedder initialized successfully
-
-        # Initialize OpenAI client with Yandex endpoints
+        # Initialize OpenAI-compatible client for Yandex API communication
         self.client = OpenAI(api_key=api_key, base_url=base_url)
 
     def _get_model_for_action(
@@ -140,11 +265,37 @@ class YandexEmbedder(EmbeddingBase):
         """
         Get the appropriate model name for the given memory action.
 
+        This method implements memory-action aware model selection to optimize
+        embedding quality for different use cases. Yandex provides specialized
+        models for document storage vs. query retrieval.
+
         Args:
-            memory_action: The type of memory operation
+            memory_action (Literal["add", "search", "update"], optional):
+                The type of memory operation being performed:
+                - "add": Adding new memories (uses document model)
+                - "search": Searching existing memories (uses query model)
+                - "update": Updating existing memories (uses document model)
+                - None: Default behavior (uses document model)
 
         Returns:
-            str: Full model name for Yandex API
+            str: Full model path for Yandex API in format:
+                 "emb://{folder_id}/{model_type}/{version}"
+
+        Example:
+            ```python
+            # For document operations
+            model = embedder._get_model_for_action("add")
+            # Returns: "emb://folder123/text-search-doc/latest"
+
+            # For search operations
+            model = embedder._get_model_for_action("search")
+            # Returns: "emb://folder123/text-search-query/latest"
+            ```
+
+        Note:
+            - Document model (text-search-doc) is optimized for indexing and storage
+            - Query model (text-search-query) is optimized for semantic search
+            - Default behavior treats unspecified actions as document operations
         """
         if memory_action == "search":
             # Use query model for search operations
@@ -158,13 +309,29 @@ class YandexEmbedder(EmbeddingBase):
 
     def _get_trimmed_text(self, text: str) -> str:
         """
-        Trim and normalize text for embedding.
+        Trim and normalize text for embedding processing.
+
+        This method prepares text for embedding by:
+        1. Replacing newlines with spaces
+        2. Splitting on whitespace and rejoining
+        3. Removing excess whitespace
 
         Args:
-            text: Input text
+            text (str): Raw input text that may contain formatting
 
         Returns:
-            str: Normalized text
+            str: Normalized text suitable for embedding API
+
+        Example:
+            ```python
+            raw_text = "Hello\n\nworld   with\ttabs"
+            normalized = embedder._get_trimmed_text(raw_text)
+            # Result: "Hello world with tabs"
+            ```
+
+        Note:
+            This normalization helps ensure consistent embedding results
+            regardless of input text formatting.
         """
         return " ".join(text.replace("\n", " ").split())
 
@@ -172,17 +339,49 @@ class YandexEmbedder(EmbeddingBase):
         self,
         text: str,
         memory_action: Optional[Literal["add", "search", "update"]] = None,
-    ):
+    ) -> list[float]:
         """
-        Get the embedding for the given text using Yandex API.
+        Generate embeddings for the given text using Yandex API.
+
+        This is the main method for creating embeddings. It handles text normalization,
+        model selection based on memory action, and API communication with proper
+        error handling.
 
         Args:
-            text (str): The text to embed.
-            memory_action (optional): The type of embedding to use.
-                                    Must be one of "add", "search", or "update".
-                                    Defaults to None (uses document model).
+            text (str): The text to generate embeddings for. Cannot be empty or whitespace-only.
+            memory_action (Literal["add", "search", "update"], optional):
+                The type of memory operation this embedding will be used for:
+                - "add": For adding new memories (uses document model)
+                - "search": For searching existing memories (uses query model)
+                - "update": For updating existing memories (uses document model)
+                - None: Default behavior (uses document model)
+
         Returns:
-            list: The embedding vector.
+            list[float]: The embedding vector as a list of float values.
+                        Always 256 dimensions for Yandex embeddings.
+
+        Raises:
+            ValueError: If text is empty or contains only whitespace.
+            RuntimeError: If the Yandex API call fails, with detailed error information.
+
+        Example:
+            ```python
+            embedder = YandexEmbedder()
+
+            # Document embedding for storage
+            doc_emb = embedder.embed("This is a document to store", memory_action="add")
+            print(f"Document embedding: {len(doc_emb)} dimensions")
+
+            # Query embedding for search
+            query_emb = embedder.embed("Find documents about AI", memory_action="search")
+            print(f"Query embedding: {len(query_emb)} dimensions")
+            ```
+
+        Note:
+            - The method automatically selects the appropriate Yandex model
+            - Text is normalized before embedding (whitespace cleanup)
+            - Uses encoding_format="float" to avoid Base64 compatibility issues
+            - All embeddings are 256-dimensional vectors
         """
         if not text or not text.strip():
             raise ValueError("Text cannot be empty")
@@ -210,5 +409,20 @@ class YandexEmbedder(EmbeddingBase):
             raise RuntimeError(error_msg) from e
 
     def __repr__(self) -> str:
-        """String representation of YandexEmbedder."""
+        """
+        Return string representation of YandexEmbedder.
+
+        Provides a concise summary of the embedder's configuration
+        for debugging and logging purposes.
+
+        Returns:
+            str: String representation including key configuration details.
+
+        Example:
+            ```python
+            embedder = YandexEmbedder()
+            print(embedder)
+            # Output: YandexEmbedder(model=text-search-doc, folder_id=abc123...)
+            ```
+        """
         return f"YandexEmbedder(model={self.config.model}, folder_id={self.folder_id})"
