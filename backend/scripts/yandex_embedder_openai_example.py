@@ -10,7 +10,7 @@ from core.logging import setup_logger
 
 
 def get_trimmed_text(text):
-    return ' '.join(text.split())
+    return " ".join(text.split())
 
 
 async def main():
@@ -27,7 +27,7 @@ async def main():
         "The cat sat on the mat.",
         "Dogs are loyal pets.",
         "Python is a programming language.",
-        "Machine learning is fascinating."
+        "Machine learning is fascinating.",
     ]
 
     # Generate embeddings for documents using text-search-doc model
@@ -47,7 +47,9 @@ async def main():
     # Function to perform vector search using cosine distance
     def vector_search(query, doc_embeddings, documents, top_k=1):
         # Get query embedding using text-search-query model
-        query_model = f"emb://{settings.yandex_embedder.folder_id}/text-search-query/latest"
+        query_model = (
+            f"emb://{settings.yandex_embedder.folder_id}/text-search-query/latest"
+        )
         fixed_query = get_trimmed_text(query)
         response = client.embeddings.create(
             input=fixed_query,
