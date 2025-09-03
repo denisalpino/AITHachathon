@@ -61,11 +61,10 @@ class LangfuseSettings(BaseSettings):
 
     model_config = SettingsConfigDict(
         env_file=".env",
-        extra='ignore',
+        extra="ignore",
         env_prefix="LANGFUSE_",
         env_ignore_empty=True,
     )
-
 
 
 class Settings(BaseSettings):

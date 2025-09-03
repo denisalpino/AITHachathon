@@ -5,7 +5,6 @@ import asyncio
 # See: https://langfuse.com/integrations/frameworks/langchain
 # And: https://langfuse.com/guides/cookbook/example_langgraph_agents
 from langfuse.langchain import CallbackHandler
-from langgraph.graph import MessagesState
 from langchain_openai import ChatOpenAI
 from langchain_core.tools.structured import StructuredTool
 from langgraph.prebuilt import create_react_agent
@@ -38,7 +37,7 @@ async def main():
     create a ReAct agent with tools, and stream events for a user query.
     """
     # Initialize LangFuse client for tracing
-    langfuse = Langfuse(
+    Langfuse(
         public_key=settings.langfuse.public_key,
         secret_key=settings.langfuse.secret_key,
         host=settings.langfuse.host,
@@ -72,10 +71,10 @@ async def main():
 
     # Stream events from the agent for the user query
     async for event in graph.astream(
-            {"messages": [{"role": "user", "content": "What's 10+2?"}]}, 
-            {"callbacks": [langfuse_handler]}, 
-            stream_mode="values"
-        ):
+        {"messages": [{"role": "user", "content": "What's 10+2?"}]},
+        {"callbacks": [langfuse_handler]},
+        stream_mode="values",
+    ):
         # Log each event
         await logger.info(f"Event: {event}")
 

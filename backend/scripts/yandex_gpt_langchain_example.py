@@ -2,7 +2,9 @@ import asyncio
 import sys
 
 # from langchain_community.llms YandexGPT # https://python.langchain.com/docs/integrations/llms/yandex/
-from langchain_openai import ChatOpenAI # We are using ChatOpenAI wrapper over YandexGPT openai-like api because langchain_community's version has no tools support
+from langchain_openai import (
+    ChatOpenAI,
+)  # We are using ChatOpenAI wrapper over YandexGPT openai-like api because langchain_community's version has no tools support
 from langchain_core.prompts import PromptTemplate
 
 sys.path.insert(0, ".")
