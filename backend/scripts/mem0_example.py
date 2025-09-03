@@ -9,7 +9,7 @@ from core.settings import settings
 from core.logging import setup_logger
 
 # Import our custom embedder to register it with mem0
-from core.embeddings import register_custom_embedders
+from ai.embeddings import register_custom_embedders
 
 # Set environment variables for YandexEmbedder
 os.environ["YANDEX_EMBEDDER_API_KEY"] = settings.yandex_embedder.api_key

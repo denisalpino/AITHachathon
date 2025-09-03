@@ -19,7 +19,7 @@ def register_custom_embedders():
     """
     # Replace OpenAI embedder with our YandexEmbedder
     # This is a simpler approach that avoids Pydantic validation issues
-    EmbedderFactory.provider_to_class["openai"] = "core.embeddings.yandex.YandexEmbedder"
+    EmbedderFactory.provider_to_class["openai"] = "ai.embeddings.yandex.YandexEmbedder"
 
 
 # Auto-register when module is imported
