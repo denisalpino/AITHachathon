@@ -8,9 +8,13 @@ from mem0 import Memory
 from core.settings import settings
 from core.logging import setup_logger
 
-# Set OpenAI environment variables to use Yandex
-os.environ["OPENAI_API_KEY"] = settings.yandex_embedder.api_key
-os.environ["OPENAI_BASE_URL"] = settings.yandex_embedder.base_url
+# Import our custom embedder to register it with mem0
+from core.embeddings import register_custom_embedders
+
+# Set environment variables for YandexEmbedder
+os.environ["YANDEX_EMBEDDER_API_KEY"] = settings.yandex_embedder.api_key
+os.environ["YANDEX_EMBEDDER_BASE_URL"] = settings.yandex_embedder.base_url
+os.environ["YANDEX_EMBEDDER_FOLDER_ID"] = settings.yandex_embedder.folder_id
 
 
 
@@ -23,14 +27,16 @@ async def main():
             "provider": "qdrant",
             "config": {
                 "host": settings.qdrant.host,
-                "port": settings.qdrant.port
+                "port": settings.qdrant.port,
+                "collection_name": "mem0_yandex_256d",  # Use collection name that indicates dimensions
+                "embedding_model_dims": 256  # Yandex embedding dimensions
             }
         },
         "llm": {
             "provider": "openai",
             "config": {
                 "api_key": settings.yandex_gpt.api_key,
-                # "base_url": settings.yandex_gpt.base_url,
+                "openai_base_url": settings.yandex_gpt.base_url,
                 "model": settings.yandex_gpt.model_name
             }
         },
@@ -38,8 +44,9 @@ async def main():
             "provider": "openai",
             "config": {
                 "api_key": settings.yandex_embedder.api_key,
-                # "base_url": settings.yandex_embedder.base_url,
-                "model": settings.yandex_embedder.model_name
+                "openai_base_url": settings.yandex_embedder.base_url,
+                "model": settings.yandex_embedder.model_name,
+                "embedding_dims": 256  # Yandex embedding dimensions
             }
         },
         "graph_store": {
