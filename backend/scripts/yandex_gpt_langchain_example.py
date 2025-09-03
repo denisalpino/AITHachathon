@@ -1,9 +1,8 @@
 import asyncio
 import sys
 
-from langchain_community.llms import (
-    YandexGPT,
-)  # https://python.langchain.com/docs/integrations/llms/yandex/
+# from langchain_community.llms YandexGPT # https://python.langchain.com/docs/integrations/llms/yandex/
+from langchain_openai import ChatOpenAI # We are using ChatOpenAI wrapper over YandexGPT openai-like api because langchain_community's version has no tools support
 from langchain_core.prompts import PromptTemplate
 
 sys.path.insert(0, ".")
@@ -18,9 +17,9 @@ async def main():
     template = "What is the capital of {country}?"
     prompt = PromptTemplate.from_template(template)
 
-    llm = YandexGPT(
+    llm = ChatOpenAI(
         api_key=settings.yandex_gpt.api_key,
-        folder_id=settings.yandex_gpt.folder_id,
+        base_url=settings.yandex_gpt.base_url,
         model_name=settings.yandex_gpt.model_name,
     )
     llm_chain = prompt | llm
