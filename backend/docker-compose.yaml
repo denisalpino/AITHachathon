@@ -2,10 +2,10 @@ include:
   - path: "docker-compose.langfuse.yaml"
     env_file: ".env"
 
-services:
-  backend:
-    build: 
-      context: .
-    env_file:
-      - .env
-    restart: unless-stopped
+# services:
+#   backend:
+#     build: 
+#       context: .
+#     env_file:
+#       - .env
+#     restart: unless-stopped
