@@ -75,6 +75,8 @@ docker-compose up -d
 
 4. Use obtained keys in your local setup or for tracing from docker container of backend app.
 
+Refer to [LangFuse integration with LangChain and LangGraph documentation](https://langfuse.com/integrations/frameworks/langchain) for more information.
+
 # Deployment setup
 
 1. Ensure you have Docker installed on your machine.
