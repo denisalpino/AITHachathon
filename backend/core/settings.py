@@ -7,6 +7,7 @@ Uses Pydantic's BaseSettings to manage configuration and environment variables.
 from typing import Optional
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field
 
 
 class QdrantSettings(BaseSettings):
@@ -171,6 +172,33 @@ class LangfuseSettings(BaseSettings):
     )
 
 
+class LanggraphCheckpointerSettings(BaseSettings):
+    """
+    Settings for LangGraph Checkpointer integration.
+
+    Attributes:
+        postgres_db (str): Postgres database name for LangGraph Checkpointer.
+    """
+
+    postgres_db: str = Field(alias="LANGGRAPH_CHECKPOINTER_POSTGRES_DB", default="langgraph_checkpointer")
+    postgres_user: str = Field(alias="POSTGRES_USER", default="postgres")
+    postgres_password: str = Field(alias="POSTGRES_PASSWORD", default="password")
+    postgres_host: str = Field(alias="POSTGRES_HOST", default="localhost")
+    postgres_port: int = Field(alias="POSTGRES_PORT", default=5433)
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        validate_by_alias=True,
+    )
+
+    @property
+    def postgres_connection_string(self) -> str:
+        """Get the Postgres connection string for LangGraph Checkpointer."""
+        return f"postgresql://{self.postgres_user}:{self.postgres_password}@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+
+
 class Settings(BaseSettings):
     """
     Main settings class that holds all application settings.
@@ -182,6 +210,7 @@ class Settings(BaseSettings):
         qdrant (QdrantSettings): Instance of QdrantSettings containing Qdrant settings.
         neo4j (Neo4jSettings): Instance of Neo4jSettings containing Neo4j settings.
         mem0 (Mem0Settings): Instance of Mem0Settings containing Mem0 settings.
+        langgraph_checkpointer (LanggraphCheckpointerSettings): Instance of LanggraphCheckpointerSettings containing LangGraph Checkpointer settings.
     """
 
     yandex_gpt: YandexGPTSettings = YandexGPTSettings()
@@ -190,6 +219,7 @@ class Settings(BaseSettings):
     qdrant: QdrantSettings = QdrantSettings()
     neo4j: Neo4jSettings = Neo4jSettings()
     mem0: Mem0Settings = Mem0Settings()
+    langgraph_checkpointer: LanggraphCheckpointerSettings = LanggraphCheckpointerSettings()
 
 
 # Singleton instance of Settings
