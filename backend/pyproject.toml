@@ -6,10 +6,10 @@ requires-python = ">=3.12"
 dependencies = [
     "aiologger>=0.7.0",
     "langchain>=0.3.27",
-    "langchain-community>=0.3.29",
     "langchain-openai>=0.3.32",
     "langfuse>=3.3.4",
     "langgraph>=0.6.6",
+    "pydantic-settings>=2.10.1",
     "yandexcloud>=0.358.0",
 ]
 
