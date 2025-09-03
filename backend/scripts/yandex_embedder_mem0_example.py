@@ -139,7 +139,7 @@ async def main():
         },
         {
             "role": "assistant",
-            "content": "How about a thriller movies? They can be quite engaging.",
+            "content": "How about thriller movies? They can be quite engaging.",
         },
         {
             "role": "user",
