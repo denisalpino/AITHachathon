@@ -1,5 +1,5 @@
 """
-Yandex Embedder with mem0 Integration Example
+Yandex Embedder with mem0 Integration Example.
 
 This script demonstrates how to use YandexEmbedder with mem0's memory management system.
 It shows the complete setup and usage of Yandex embeddings for both document storage
@@ -34,13 +34,13 @@ import sys
 sys.path.insert(0, ".")
 
 from mem0 import Memory
-from core.settings import settings
-from core.logging import setup_logger
 
 # Import and register our custom YandexEmbedder with mem0
 # This monkey-patches mem0's EmbedderFactory to use YandexEmbedder
 # when "openai" provider is specified
 from ai.embeddings import register_custom_embedders  # noqa: F401
+from core.logging import setup_logger
+from core.settings import settings
 
 # Configure YandexEmbedder environment variables from settings
 # These are automatically picked up by YandexEmbedder when initialized
@@ -75,8 +75,10 @@ async def main():
             "config": {
                 "host": settings.qdrant.host,
                 "port": settings.qdrant.port,
-                "collection_name": "mem0_yandex_256d",  # Unique name indicating Yandex 256d embeddings
-                "embedding_model_dims": 256,  # Critical: Yandex uses 256 dimensions, not 1536 like OpenAI
+                "collection_name": "mem0_yandex_256d",
+                # Unique name indicating Yandex 256d embeddings
+                "embedding_model_dims": 256,
+                # Critical: Yandex uses 256 dimensions, not 1536 like OpenAI
             },
         },
         # Language Model Configuration
@@ -97,7 +99,8 @@ async def main():
                 "api_key": settings.yandex_embedder.api_key,
                 "openai_base_url": settings.yandex_embedder.base_url,
                 "model": settings.yandex_embedder.model_name,
-                "embedding_dims": settings.yandex_embedder.embedding_dims,  # Must match vector store dimensions
+                "embedding_dims": settings.yandex_embedder.embedding_dims,
+                # Must match vector store dimensions
             },
         },
         # Graph Store Configuration (Optional)
@@ -118,13 +121,9 @@ async def main():
     # Add custom prompts for advanced memory processing (if configured)
     # These allow customization of how mem0 extracts and updates facts
     if settings.mem0.custom_fact_extraction_prompt:
-        config["custom_fact_extraction_prompt"] = (
-            settings.mem0.custom_fact_extraction_prompt
-        )
+        config["custom_fact_extraction_prompt"] = settings.mem0.custom_fact_extraction_prompt
     if settings.mem0.custom_update_memory_prompt:
-        config["custom_update_memory_prompt"] = (
-            settings.mem0.custom_update_memory_prompt
-        )
+        config["custom_update_memory_prompt"] = settings.mem0.custom_update_memory_prompt
 
     # Initialize mem0 Memory instance with the complete configuration
     # This creates connections to all configured stores and initializes the embedder
@@ -147,7 +146,10 @@ async def main():
         },
         {
             "role": "assistant",
-            "content": "Got it! I'll avoid thriller recommendations and suggest sci-fi movies in the future.",
+            "content": (
+                "Got it! I'll avoid thriller recommendations and suggest "
+                "sci-fi movies in the future."
+            ),
         },
     ]
 

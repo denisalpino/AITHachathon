@@ -33,11 +33,16 @@ The original issue occurred because mem0's built-in OpenAI embedder doesn't spec
    uv sync
    ```
 
-2. **Set environment variables:**
+2. **Set environment variables at `backend/.env`:**
    ```bash
-   export YANDEX_EMBEDDER_API_KEY="your_api_key"
-   export YANDEX_EMBEDDER_BASE_URL="https://your.yandex.endpoint.url"
-   export YANDEX_EMBEDDER_FOLDER_ID="your_folder_id"
+   cd backend
+   cp .env.example .env
+   # Then edit .env to add your Yandex API credentials
+   ```
+
+3. **Start docker containers for backend services (Qdrant, Neo4j) (run from repo root to pass environment variables automatically):**
+   ```bash
+   docker-compose up -d
    ```
 
 3. **Run the example:**
@@ -98,8 +103,8 @@ YANDEX_EMBEDDER_API_KEY=your_yandex_api_key_here
 YANDEX_EMBEDDER_BASE_URL=https://your.yandex.endpoint.url
 YANDEX_EMBEDDER_FOLDER_ID=your_yandex_folder_id
 
-# Optional: Override default model versions
-YANDEX_EMBEDDER_MODEL_VERSION=latest
+# Optional: Override default model (includes model type and version)
+YANDEX_EMBEDDER_MODEL=text-search-doc/latest
 ```
 
 ### mem0 Configuration
@@ -112,8 +117,8 @@ config = {
     "vector_store": {
         "provider": "qdrant",
         "config": {
-            "host": "localhost",
-            "port": 6333,
+            "host": os.getenv("QDRANT_HOST"),  # Uses QDRANT_HOST from environment
+            "port": int(os.getenv("QDRANT_PORT")),
             "collection_name": "mem0_yandex_256d",  # Use unique name for 256d embeddings
             "embedding_model_dims": 256  # Critical: Yandex uses 256 dimensions
         }
@@ -123,7 +128,7 @@ config = {
         "config": {
             "api_key": os.getenv("YANDEX_EMBEDDER_API_KEY"),
             "openai_base_url": os.getenv("YANDEX_EMBEDDER_BASE_URL"),
-            "model": "text-search-doc",  # Base model name (will be combined with folder_id)
+            "model": f"emb://{os.getenv('YANDEX_EMBEDDER_FOLDER_ID')}/{os.getenv('YANDEX_EMBEDDER_MODEL')}",  # Full model path for Yandex embedder
             "embedding_dims": 256
         }
     }
@@ -138,8 +143,8 @@ config = {
     "vector_store": {
         "provider": "qdrant",
         "config": {
-            "host": "localhost",
-            "port": 6333,
+            "host": os.getenv("QDRANT_HOST"),
+            "port": int(os.getenv("QDRANT_PORT")),
             "collection_name": "mem0_yandex_custom_256d",
             "embedding_model_dims": 256
         }
@@ -149,7 +154,7 @@ config = {
         "config": {
             "api_key": os.getenv("YANDEX_EMBEDDER_API_KEY"),
             "openai_base_url": os.getenv("YANDEX_EMBEDDER_BASE_URL"),
-            "model": "custom-model-name",
+            "model": f"emb://{os.getenv('YANDEX_EMBEDDER_FOLDER_ID')}/{os.getenv('YANDEX_EMBEDDER_MODEL')}",
             "embedding_dims": 256
         }
     },
@@ -158,7 +163,7 @@ config = {
         "config": {
             "api_key": os.getenv("YANDEX_GPT_API_KEY"),
             "openai_base_url": os.getenv("YANDEX_GPT_BASE_URL"),
-            "model": "yandexgpt-lite"
+            "model": f"gpt://{os.getenv('YANDEX_GPT_FOLDER_ID')}/{os.getenv('YANDEX_GPT_MODEL')}"
         }
     }
 }
@@ -184,18 +189,15 @@ sys.path.insert(0, ".")  # Add current directory to Python path
 from mem0 import Memory
 from ai.embeddings import register_custom_embedders  # Auto-registers YandexEmbedder
 
-# Set environment variables (or load from settings)
-os.environ["YANDEX_EMBEDDER_API_KEY"] = "your_api_key"
-os.environ["YANDEX_EMBEDDER_BASE_URL"] = "https://your.yandex.endpoint.url"
-os.environ["YANDEX_EMBEDDER_FOLDER_ID"] = "your_folder_id"
+# Environment variables should be set in .env file or exported in shell
 
 # Configure mem0 with Yandex embeddings
 config = {
     "vector_store": {
         "provider": "qdrant",
         "config": {
-            "host": "localhost",
-            "port": 6333,
+            "host": os.getenv("QDRANT_HOST"),  # Uses QDRANT_HOST from environment
+            "port": int(os.getenv("QDRANT_PORT")),  # Uses QDRANT_PORT from environment
             "collection_name": "mem0_yandex_256d",
             "embedding_model_dims": 256  # Yandex uses 256 dimensions
         }
@@ -205,7 +207,7 @@ config = {
         "config": {
             "api_key": os.getenv("YANDEX_EMBEDDER_API_KEY"),
             "openai_base_url": os.getenv("YANDEX_EMBEDDER_BASE_URL"),
-            "model": "text-search-doc",  # Base model (combined with folder_id)
+            "model": f"emb://{os.getenv('YANDEX_EMBEDDER_FOLDER_ID')}/{os.getenv('YANDEX_EMBEDDER_MODEL')}",  # Full model path
             "embedding_dims": 256
         }
     }
@@ -234,10 +236,10 @@ from ai.embeddings.yandex import YandexEmbedder, YandexEmbedderConfig
 
 # Method 1: Using YandexEmbedderConfig
 config = YandexEmbedderConfig(
-    api_key="your_api_key",
-    base_url="https://your.yandex.endpoint.url",
-    folder_id="your_folder_id",
-    model="latest",  # Model version
+    api_key=os.getenv("YANDEX_EMBEDDER_API_KEY"),
+    base_url=os.getenv("YANDEX_EMBEDDER_BASE_URL"),
+    folder_id=os.getenv("YANDEX_EMBEDDER_FOLDER_ID"),
+    model=os.getenv("YANDEX_EMBEDDER_MODEL"),  # Model name with version
     embedding_dims=256
 )
 
@@ -269,10 +271,10 @@ from ai.embeddings.yandex import YandexEmbedder, YandexEmbedderConfig
 
 # Custom model configuration
 config = YandexEmbedderConfig(
-    api_key="your_api_key",
-    base_url="https://your.yandex.endpoint.url",
-    folder_id="your_folder_id",
-    model="latest",
+    api_key=os.getenv("YANDEX_EMBEDDER_API_KEY"),
+    base_url=os.getenv("YANDEX_EMBEDDER_BASE_URL"),
+    folder_id=os.getenv("YANDEX_EMBEDDER_FOLDER_ID"),
+    model=os.getenv("YANDEX_EMBEDDER_MODEL"),
     embedding_dims=256,
     doc_model="text-search-doc",      # Custom document model
     query_model="text-search-query"   # Custom query model
@@ -370,36 +372,12 @@ def _get_model_for_action(self, memory_action: Optional[str]) -> str:
 - `text-search-query`: Better for search queries (search operations)
 - Full path format: `emb://[folder_id]/[model_type]/[version]`
 
-### Error Resolution
-
-**Original Problem:**
-```
-openai.BadRequestError: Error code: 400 - {'error': {'message': 'Base64 encoding format is not supported', 'type': 'invalid_request_error'}}
-```
-
-**Root Cause:**
-Yandex's embedding API doesn't support base64 encoding format, but mem0's default OpenAI embedder uses base64 by default.
-
-**Solution:**
-```python
-response = self.client.embeddings.create(
-    input=normalized_text,
-    model=model,
-    encoding_format="float"  # ← Explicitly set to float format
-)
-```
-
-**Why This Works:**
-- Yandex API requires `encoding_format="float"`
-- Default OpenAI behavior is `encoding_format="base64"`
-- By specifying `encoding_format="float"`, we get proper float arrays instead of base64 strings
-
 ## Testing
 
 Run the example to verify everything works:
 ```bash
 cd backend
-uv run python scripts/mem0_example.py
+uv run python scripts/yandex_embedder_mem0_example.py
 ```
 
 Expected output:
@@ -407,124 +385,3 @@ Expected output:
 2025-09-03 19:13:19 | INFO | __main__:mem0_example:main:83 - Added messages to memory: {'results': [{'id': '...', 'memory': 'Planning to watch a movie tonight', 'event': 'ADD'}, ...]}
 2025-09-03 19:13:20 | INFO | __main__:mem0_example:main:87 - Search result: {'results': [{'id': '...', 'memory': 'Not a big fan of thriller movies', ...}]}
 ```
-
-## Troubleshooting
-
-### Common Issues and Solutions
-
-#### 1. **"Vector dimension error: expected dim: 1536, got 256"**
-   - **Cause**: Using a collection created with OpenAI embeddings (1536 dimensions) with Yandex embeddings (256 dimensions)
-   - **Solution**: Create a new collection with a different name:
-     ```python
-     "collection_name": "mem0_yandex_256d"  # Use unique name for Yandex
-     ```
-   - **Alternative**: Delete the existing collection and let mem0 recreate it
-
-#### 2. **"Yandex API key is required"**
-   - **Cause**: Missing or incorrect API key configuration
-   - **Solutions**:
-     - Set environment variable: `export YANDEX_EMBEDDER_API_KEY="your_key"`
-     - Add to `.env` file: `YANDEX_EMBEDDER_API_KEY=your_key`
-     - Pass directly in config: `"api_key": "your_key"`
-
-#### 3. **"Yandex base URL is required"**
-   - **Cause**: Missing base URL for Yandex API endpoint
-   - **Solution**: Set `YANDEX_EMBEDDER_BASE_URL` environment variable
-   - **Example**: `https://llm.api.cloud.yandex.net/foundationModels/v1/`
-
-#### 4. **"Yandex folder ID is required"**
-   - **Cause**: Missing Yandex Cloud folder ID
-   - **Solution**: Set `YANDEX_EMBEDDER_FOLDER_ID` environment variable
-   - **How to find**: Go to Yandex Cloud Console → Select your folder → Copy the folder ID
-
-#### 5. **"unknown model 'emb://...'"**
-   - **Cause**: Incorrect folder ID or model name format
-   - **Solutions**:
-     - Verify folder ID is correct and accessible
-     - Check that the model path format is: `emb://folder_id/model_type/version`
-     - Ensure your Yandex Cloud account has access to foundation models
-
-#### 6. **Import Errors**
-   - **Cause**: Python path issues or missing dependencies
-   - **Solutions**:
-     - Add to top of script: `sys.path.insert(0, ".")`
-     - Install dependencies: `uv sync`
-     - Check that `ai.embeddings` module is accessible
-
-#### 7. **Connection/Timeout Errors**
-   - **Cause**: Network issues or API endpoint problems
-   - **Solutions**:
-     - Check internet connection
-     - Verify Yandex Cloud API is accessible
-     - Check firewall settings
-     - Try different Yandex Cloud region
-
-#### 8. **Authentication Errors**
-   - **Cause**: Invalid or expired API key
-   - **Solutions**:
-     - Regenerate API key in Yandex Cloud Console
-     - Check API key permissions
-     - Verify key is for the correct folder
-
-### Debug Mode
-
-Enable detailed logging to troubleshoot issues:
-
-```python
-import logging
-logging.basicConfig(level=logging.DEBUG)
-
-# Or add debug prints temporarily:
-# In YandexEmbedder.__init__
-print(f"DEBUG: Initialized with folder_id: {self.folder_id}")
-print(f"DEBUG: Using base_url: {self.config.base_url}")
-
-# In _get_model_for_action
-print(f"DEBUG: Selected model: {model} for action: {memory_action}")
-
-# In embed method
-print(f"DEBUG: Sending request to Yandex API with model: {model}")
-```
-
-### Testing Your Setup
-
-Run the diagnostic script to verify everything works:
-
-```bash
-cd backend
-uv run python scripts/yandex_embedder_mem0_example.py
-```
-
-**Expected successful output:**
-```
-INFO | Added messages to memory: {'results': [...], 'relations': [...]}
-INFO | Search result: {'results': [...]}
-```
-
-### Getting Help
-
-If you encounter issues not covered here:
-
-1. Check the [Yandex Cloud Foundation Models documentation](https://yandex.cloud/ru/docs/foundation-models/)
-2. Verify your Yandex Cloud account setup and permissions
-3. Check mem0 documentation for vector store configuration
-4. Review the example script for correct usage patterns
-
-## Comparison: Before vs After
-
-### Before (OpenAI Embedder + Yandex)
-❌ Base64 encoding error  
-❌ Hard-coded 1536 dimensions  
-❌ Single model for all operations  
-❌ Manual base_url configuration issues  
-
-### After (YandexEmbedder)
-✅ Proper float encoding format  
-✅ Correct 256 dimensions  
-✅ Memory-action aware model selection  
-✅ Seamless configuration integration  
-✅ No mem0 source code modifications needed  
-
-## License
-
-This implementation follows the same license as the parent project.

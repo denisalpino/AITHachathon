@@ -22,7 +22,7 @@ Basic Usage:
     config = YandexEmbedderConfig(
         api_key="your_api_key",
         base_url="https://your.yandex.endpoint.url",
-        folder_id="your_folder_id"
+        folder_id="your_folder_id",
     )
     embedder = YandexEmbedder(config)
 
@@ -44,12 +44,11 @@ Technical Details:
 """
 
 import os
-from typing import Literal, Optional
-
-from openai import OpenAI
+from typing import Any, Literal
 
 from mem0.configs.embeddings.base import BaseEmbedderConfig
 from mem0.embeddings.base import EmbeddingBase
+from openai import OpenAI
 
 
 class YandexEmbedderConfig(BaseEmbedderConfig):
@@ -76,21 +75,21 @@ class YandexEmbedderConfig(BaseEmbedderConfig):
             folder_id="your_folder_id",
             embedding_dims=256,  # Yandex standard
             doc_model="text-search-doc",
-            query_model="text-search-query"
+            query_model="text-search-query",
         )
         ```
     """
 
     def __init__(
         self,
-        model: Optional[str] = None,
-        api_key: Optional[str] = None,
-        embedding_dims: Optional[int] = None,
-        folder_id: Optional[str] = None,
-        base_url: Optional[str] = None,
-        doc_model: Optional[str] = "text-search-doc",
-        query_model: Optional[str] = "text-search-query",
-        **kwargs,
+        model: str | None = None,
+        api_key: str | None = None,
+        embedding_dims: int | None = None,
+        folder_id: str | None = None,
+        base_url: str | None = None,
+        doc_model: str | None = "text-search-doc",
+        query_model: str | None = "text-search-query",
+        **kwargs: dict[str, Any],
     ):
         """
         Initialize YandexEmbedder configuration.
@@ -171,9 +170,7 @@ class YandexEmbedder(EmbeddingBase):
 
         # Using explicit configuration
         config = YandexEmbedderConfig(
-            api_key="your_key",
-            base_url="https://your.endpoint.url",
-            folder_id="your_folder_id"
+            api_key="your_key", base_url="https://your.endpoint.url", folder_id="your_folder_id"
         )
         embedder = YandexEmbedder(config)
 
@@ -183,7 +180,7 @@ class YandexEmbedder(EmbeddingBase):
         ```
     """
 
-    def __init__(self, config: Optional[YandexEmbedderConfig] = None):
+    def __init__(self, config: YandexEmbedderConfig | None = None):
         """
         Initialize YandexEmbedder with configuration.
 
@@ -240,15 +237,18 @@ class YandexEmbedder(EmbeddingBase):
         # Validate required configuration parameters
         if not api_key:
             raise ValueError(
-                "Yandex API key is required. Set YANDEX_EMBEDDER_API_KEY environment variable or provide in config."
+                "Yandex API key is required. Set YANDEX_EMBEDDER_API_KEY "
+                "environment variable or provide in config."
             )
         if not base_url:
             raise ValueError(
-                "Yandex base URL is required. Set YANDEX_EMBEDDER_BASE_URL environment variable or provide in config."
+                "Yandex base URL is required. Set YANDEX_EMBEDDER_BASE_URL "
+                "environment variable or provide in config."
             )
         if not folder_id:
             raise ValueError(
-                "Yandex folder ID is required. Set YANDEX_EMBEDDER_FOLDER_ID environment variable or provide in config."
+                "Yandex folder ID is required. Set YANDEX_EMBEDDER_FOLDER_ID "
+                "environment variable or provide in config."
             )
 
         # Store Yandex-specific configuration attributes
@@ -260,7 +260,7 @@ class YandexEmbedder(EmbeddingBase):
         self.client = OpenAI(api_key=api_key, base_url=base_url)
 
     def _get_model_for_action(
-        self, memory_action: Optional[Literal["add", "search", "update"]] = None
+        self, memory_action: Literal["add", "search", "update"] | None = None
     ) -> str:
         """
         Get the appropriate model name for the given memory action.
@@ -308,7 +308,7 @@ class YandexEmbedder(EmbeddingBase):
         return f"emb://{self.folder_id}/{model_type}/{self.base_model_version}"
 
     def _get_trimmed_text(self, text: str) -> str:
-        """
+        r"""
         Trim and normalize text for embedding processing.
 
         This method prepares text for embedding by:
@@ -338,7 +338,7 @@ class YandexEmbedder(EmbeddingBase):
     def embed(
         self,
         text: str,
-        memory_action: Optional[Literal["add", "search", "update"]] = None,
+        memory_action: Literal["add", "search", "update"] | None = None,
     ) -> list[float]:
         """
         Generate embeddings for the given text using Yandex API.
@@ -403,7 +403,7 @@ class YandexEmbedder(EmbeddingBase):
             return response.data[0].embedding
 
         except Exception as e:
-            error_msg = f"Failed to get embedding from Yandex API: {str(e)}"
+            error_msg = f"Failed to get embedding from Yandex API: {e!s}"
             if "Base64 encoding format is not supported" in str(e):
                 error_msg += " (This error should not occur with YandexEmbedder)"
             raise RuntimeError(error_msg) from e

@@ -29,8 +29,8 @@ Usage:
             "config": {
                 "api_key": "your_key",
                 "openai_base_url": "https://your.yandex.endpoint.url",
-                "model": "text-search-doc"
-            }
+                "model": "text-search-doc",
+            },
         }
     }
 
@@ -39,6 +39,7 @@ Usage:
 """
 
 from mem0.utils.factory import EmbedderFactory
+
 from .yandex import YandexEmbedder
 
 
