@@ -125,14 +125,20 @@ class YandexEmbedderSettings(BaseSettings):
 
     Attributes:
         api_key (str): API key for Yandex Embedder.
+        base_url (str): Base URL for Yandex Embedder API.
         folder_id (str): Folder ID for Yandex Embedder.
-        model_name (str): Model name for Yandex Embedder.
+        doc_model (str): Model name for document embeddings.
+        query_model (str): Model name for query embeddings.
+        model_version (str): Model version to use (default: "latest").
+        embedding_dims (int): Embedding dimensions (256 for Yandex).
     """
 
     api_key: str
     base_url: str
     folder_id: str
-    model: str
+    doc_model: str = "text-search-doc"
+    query_model: str = "text-search-query"
+    model_version: str = "latest"
     embedding_dims: int = 256  # Yandex Embedder uses 256 dimensions
 
     model_config = SettingsConfigDict(
@@ -144,14 +150,35 @@ class YandexEmbedderSettings(BaseSettings):
     )
 
     @property
-    def model_name(self) -> str:
+    def doc_model_name(self) -> str:
         """
-        Get the model name for Yandex Embedder in format of emb://{folder_id}/{model}.
+        Get the full model name for document embeddings in format of emb://{folder_id}/{doc_model}/{model_version}.
 
         Returns:
-            str: The model name for Yandex Embedder.
+            str: The full model name for document embeddings.
         """
-        return f"emb://{self.folder_id}/{self.model}"
+        return f"emb://{self.folder_id}/{self.doc_model}/{self.model_version}"
+
+    @property
+    def query_model_name(self) -> str:
+        """
+        Get the full model name for query embeddings in format of emb://{folder_id}/{query_model}/{model_version}.
+
+        Returns:
+            str: The full model name for query embeddings.
+        """
+        return f"emb://{self.folder_id}/{self.query_model}/{self.model_version}"
+
+    @property
+    def model_name(self) -> str:
+        """
+        Get the default model name for backward compatibility.
+        Returns the query model name.
+
+        Returns:
+            str: The query model name for backward compatibility.
+        """
+        return self.query_model_name
 
 
 class LangfuseSettings(BaseSettings):

@@ -15,14 +15,17 @@ Basic Usage:
     ```python
     from ai.embeddings.yandex import YandexEmbedder, YandexEmbedderConfig
 
-    # Using environment variables (recommended)
+    # Using settings (recommended - automatically loads from core.settings)
     embedder = YandexEmbedder()
 
     # Or with explicit configuration
     config = YandexEmbedderConfig(
         api_key="your_api_key",
-        base_url="https://your.yandex.endpoint.url",
+        base_url="https://llm.api.cloud.yandex.net/v1",
         folder_id="your_folder_id",
+        doc_model="text-search-doc",
+        query_model="text-search-query",
+        model_version="latest"
     )
     embedder = YandexEmbedder(config)
 
@@ -31,10 +34,10 @@ Basic Usage:
     query_embedding = embedder.embed("Search query", memory_action="search")
     ```
 
-Environment Variables:
-    YANDEX_EMBEDDER_API_KEY    : Yandex API key
-    YANDEX_EMBEDDER_BASE_URL   : Yandex API base URL
-    YANDEX_EMBEDDER_FOLDER_ID  : Yandex Cloud folder ID
+Configuration:
+    Configuration is automatically loaded from core.settings.yandex_embedder
+    when no explicit config is provided. This allows seamless integration
+    with the application's configuration system.
 
 Technical Details:
 - Uses 256-dimensional embeddings (Yandex standard)
@@ -43,12 +46,13 @@ Technical Details:
 - Handles text normalization and error recovery
 """
 
-import os
-from typing import Any, Literal
+from typing import Literal, Optional
+
+from openai import OpenAI
 
 from mem0.configs.embeddings.base import BaseEmbedderConfig
 from mem0.embeddings.base import EmbeddingBase
-from openai import OpenAI
+from core.settings import settings
 
 
 class YandexEmbedderConfig(BaseEmbedderConfig):
@@ -66,6 +70,7 @@ class YandexEmbedderConfig(BaseEmbedderConfig):
         base_url (str): Yandex API endpoint URL
         doc_model (str): Model name for document embeddings (default: "text-search-doc")
         query_model (str): Model name for query embeddings (default: "text-search-query")
+        model_version (str): Model version to use (default: "latest")
 
     Example:
         ```python
@@ -76,20 +81,22 @@ class YandexEmbedderConfig(BaseEmbedderConfig):
             embedding_dims=256,  # Yandex standard
             doc_model="text-search-doc",
             query_model="text-search-query",
+            model_version="latest"
         )
         ```
     """
 
     def __init__(
         self,
-        model: str | None = None,
-        api_key: str | None = None,
-        embedding_dims: int | None = None,
-        folder_id: str | None = None,
-        base_url: str | None = None,
-        doc_model: str | None = "text-search-doc",
-        query_model: str | None = "text-search-query",
-        **kwargs: dict[str, Any],
+        model: Optional[str] = None,
+        api_key: Optional[str] = None,
+        embedding_dims: Optional[int] = None,
+        folder_id: Optional[str] = None,
+        base_url: Optional[str] = None,
+        doc_model: Optional[str] = "text-search-doc",
+        query_model: Optional[str] = "text-search-query",
+        model_version: Optional[str] = "latest",
+        **kwargs,
     ):
         """
         Initialize YandexEmbedder configuration.
@@ -109,6 +116,7 @@ class YandexEmbedderConfig(BaseEmbedderConfig):
                                       Defaults to "text-search-doc".
             query_model (str, optional): Model for query embeddings during search.
                                         Defaults to "text-search-query".
+            model_version (str, optional): Model version to use. Defaults to "latest".
             **kwargs: Additional configuration parameters passed to BaseEmbedderConfig.
 
         Raises:
@@ -129,6 +137,7 @@ class YandexEmbedderConfig(BaseEmbedderConfig):
         self.base_url = base_url
         self.doc_model = doc_model
         self.query_model = query_model
+        self.model_version = model_version
 
 
 class YandexEmbedder(EmbeddingBase):
@@ -161,16 +170,21 @@ class YandexEmbedder(EmbeddingBase):
         folder_id (str): Yandex Cloud folder ID
         doc_model (str): Model for document embeddings
         query_model (str): Model for query embeddings
-        base_model_version (str): Model version (default: "latest")
+        model_version (str): Model version (default: "latest")
 
     Example:
         ```python
-        # Using environment variables
+        # Using settings (recommended)
         embedder = YandexEmbedder()
 
-        # Using explicit configuration
+        # Or with explicit configuration
         config = YandexEmbedderConfig(
-            api_key="your_key", base_url="https://your.endpoint.url", folder_id="your_folder_id"
+            api_key="your_key",
+            base_url="https://llm.api.cloud.yandex.net/v1",
+            folder_id="your_folder_id",
+            doc_model="text-search-doc",
+            query_model="text-search-query",
+            model_version="latest"
         )
         embedder = YandexEmbedder(config)
 
@@ -186,69 +200,67 @@ class YandexEmbedder(EmbeddingBase):
 
         Args:
             config (YandexEmbedderConfig, optional): Configuration object.
-                If None, will attempt to load from environment variables.
+                If None or empty, will use settings from core.settings.
                 If BaseEmbedderConfig provided, will convert to YandexEmbedderConfig.
-
-        Raises:
-            ValueError: If required configuration parameters are missing:
-                - api_key: YANDEX_EMBEDDER_API_KEY environment variable or config.api_key
-                - base_url: YANDEX_EMBEDDER_BASE_URL environment variable or config.base_url
-                - folder_id: YANDEX_EMBEDDER_FOLDER_ID environment variable or config.folder_id
 
         Note:
             Configuration priority order:
             1. Explicit config parameter
-            2. Environment variables
-            3. Default values (where applicable)
+            2. Settings from core.settings (when config is None or empty)
         """
-        # Handle configuration conversion and initialization
-        if config is not None and not isinstance(config, YandexEmbedderConfig):
+        # Use settings if config is None or empty
+        if config is None or (hasattr(config, '__dict__') and not any(getattr(config, attr, None) for attr in ['api_key', 'folder_id', 'base_url', 'openai_base_url'])):
+            # Create configuration from settings
+            config = YandexEmbedderConfig(
+                api_key=settings.yandex_embedder.api_key,
+                base_url=settings.yandex_embedder.base_url,
+                folder_id=settings.yandex_embedder.folder_id,
+                doc_model=settings.yandex_embedder.doc_model,
+                query_model=settings.yandex_embedder.query_model,
+                model_version=settings.yandex_embedder.model_version,
+                embedding_dims=settings.yandex_embedder.embedding_dims,
+            )
+        elif not isinstance(config, YandexEmbedderConfig):
             # Convert BaseEmbedderConfig to YandexEmbedderConfig for compatibility
             yandex_config = YandexEmbedderConfig(
                 model=getattr(config, "model", None),
-                api_key=getattr(config, "api_key", None),
-                embedding_dims=getattr(config, "embedding_dims", 256),
-                folder_id=getattr(config, "folder_id", None),
-                base_url=getattr(config, "openai_base_url", None),
+                api_key=getattr(config, "api_key", None) or settings.yandex_embedder.api_key,
+                embedding_dims=getattr(config, "embedding_dims", None) or settings.yandex_embedder.embedding_dims,
+                folder_id=getattr(config, "folder_id", None) or settings.yandex_embedder.folder_id,
+                base_url=getattr(config, "openai_base_url", None)
+                or getattr(config, "base_url", None) or settings.yandex_embedder.base_url,
+                doc_model=getattr(config, "doc_model", None) or settings.yandex_embedder.doc_model,
+                query_model=getattr(config, "query_model", None) or settings.yandex_embedder.query_model,
+                model_version=getattr(config, "model_version", None) or settings.yandex_embedder.model_version,
             )
             config = yandex_config
-        elif config is None:
-            # Create default configuration if none provided
-            config = YandexEmbedderConfig()
 
         # Initialize parent EmbeddingBase class
         super().__init__(config)
 
-        # Resolve configuration values with priority: config > environment > defaults
-        api_key = self.config.api_key or os.getenv("YANDEX_EMBEDDER_API_KEY")
-        base_url = (
-            getattr(self.config, "base_url", None)
-            or getattr(self.config, "openai_base_url", None)
-            or os.getenv("YANDEX_EMBEDDER_BASE_URL")
+        # Get configuration values from config
+        api_key = self.config.api_key
+        base_url = getattr(self.config, "base_url", None) or getattr(
+            self.config, "openai_base_url", None
         )
-        folder_id = getattr(self.config, "folder_id", None) or os.getenv(
-            "YANDEX_EMBEDDER_FOLDER_ID"
-        )
+        folder_id = getattr(self.config, "folder_id", None)
 
         # Set model version and dimensions (Yandex-specific defaults)
-        self.base_model_version = "latest"  # Simplified versioning for stability
+        self.model_version = getattr(self.config, "model_version", "latest")
         self.config.embedding_dims = self.config.embedding_dims or 256
 
         # Validate required configuration parameters
         if not api_key:
             raise ValueError(
-                "Yandex API key is required. Set YANDEX_EMBEDDER_API_KEY "
-                "environment variable or provide in config."
+                "Yandex API key is required. Check settings.yandex_embedder.api_key"
             )
         if not base_url:
             raise ValueError(
-                "Yandex base URL is required. Set YANDEX_EMBEDDER_BASE_URL "
-                "environment variable or provide in config."
+                "Yandex base URL is required. Check settings.yandex_embedder.base_url"
             )
         if not folder_id:
             raise ValueError(
-                "Yandex folder ID is required. Set YANDEX_EMBEDDER_FOLDER_ID "
-                "environment variable or provide in config."
+                "Yandex folder ID is required. Check settings.yandex_embedder.folder_id"
             )
 
         # Store Yandex-specific configuration attributes
@@ -305,7 +317,7 @@ class YandexEmbedder(EmbeddingBase):
             model_type = self.doc_model
 
         # Construct full model path: emb://folder_id/model_type/version
-        return f"emb://{self.folder_id}/{model_type}/{self.base_model_version}"
+        return f"emb://{self.folder_id}/{model_type}/{self.model_version}"
 
     def _get_trimmed_text(self, text: str) -> str:
         r"""

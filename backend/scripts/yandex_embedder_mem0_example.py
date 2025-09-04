@@ -42,12 +42,6 @@ from ai.embeddings import register_custom_embedders  # noqa: F401
 from core.logging import setup_logger
 from core.settings import settings
 
-# Configure YandexEmbedder environment variables from settings
-# These are automatically picked up by YandexEmbedder when initialized
-os.environ["YANDEX_EMBEDDER_API_KEY"] = settings.yandex_embedder.api_key
-os.environ["YANDEX_EMBEDDER_BASE_URL"] = settings.yandex_embedder.base_url
-os.environ["YANDEX_EMBEDDER_FOLDER_ID"] = settings.yandex_embedder.folder_id
-
 
 async def main():
     """
@@ -93,15 +87,10 @@ async def main():
         },
         # Embedder Configuration
         # This is where YandexEmbedder is automatically used via monkey-patching
+        # YandexEmbedder will get settings directly from core.settings
         "embedder": {
             "provider": "openai",  # Will be replaced with YandexEmbedder
-            "config": {
-                "api_key": settings.yandex_embedder.api_key,
-                "openai_base_url": settings.yandex_embedder.base_url,
-                "model": settings.yandex_embedder.model_name,
-                "embedding_dims": settings.yandex_embedder.embedding_dims,
-                # Must match vector store dimensions
-            },
+            "config": {},  # Empty config - YandexEmbedder gets settings internally
         },
         # Graph Store Configuration (Optional)
         # Neo4j for relationship storage and graph-based memory
