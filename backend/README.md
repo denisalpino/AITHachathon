@@ -8,7 +8,7 @@ This folder contains the backend code for the **Career Coach AI Companion** - an
 - **Package Management**: uv for fast, reliable dependency management
 - **AI Services**:
   - YandexGPT for conversational career coaching and assessment
-  - Yandex Embedder for semantic search and skills matching (256 dimensions)
+  - Yandex Embedder for semantic search and skills matching (256 dimensions) - see [`ai/embeddings/README.md`](ai/embeddings/README.md) for integration details
   - LangChain/LangGraph for career assessment workflows and agent orchestration
 - **Career Data Processing**:
   - Job vacancy parsing from HH.ru, Career.Habr, Yandex Job
@@ -38,7 +38,7 @@ backend/
 │   └── embeddings/              # Custom embedding implementations
 │       ├── __init__.py         # Auto-registration with mem0
 │       ├── yandex.py           # YandexEmbedder implementation
-│       └── README.md           # Detailed embedding documentation
+│       └── README.md           # Comprehensive embedding documentation with examples
 ├── core/                        # Core utilities and configuration
 │   ├── __init__.py             # Core module documentation
 │   ├── settings.py             # Pydantic-based configuration
@@ -85,13 +85,14 @@ uv sync --dev
 cp .env.example .env
 ```
 
-5. **Set up your Yandex Cloud credentials** (see detailed instructions in `.env.example`):
+5. **Set up your Yandex Cloud credentials** (see detailed instructions in `.env.example` and [`ai/embeddings/README.md`](ai/embeddings/README.md)):
    ```bash
    # Copy the example file
    cp .env.example .env
 
    # Edit the .env file with your Yandex Cloud credentials
    # Follow the step-by-step guide in .env.example for obtaining API keys
+   # See ai/embeddings/README.md for complete environment variable reference
    ```
 
 6. **Start supporting services** (optional, for full functionality):
@@ -148,25 +149,31 @@ The project includes a custom YandexEmbedder that integrates seamlessly with mem
 - ✅ **Fixed Base64 encoding error** by explicitly setting `encoding_format="float"`
 - ✅ **Memory-action aware embeddings** (different models for add/search operations)
 - ✅ **Seamless mem0 integration** without modifying the original source code
-- ✅ **Proper Yandex API integration** with correct model naming and configuration
+- ✅ **Automatic configuration** from environment variables via settings
+- ✅ **Production-ready** with comprehensive error handling
 
 ### Quick Start
 
-1. **Set up environment variables** in your `.env` file:
+1. **Set up environment variables** in your `.env` file (see [`ai/embeddings/README.md`](ai/embeddings/README.md) for complete list):
    ```bash
+   # Required Yandex credentials
    YANDEX_EMBEDDER_API_KEY=your_yandex_api_key
-   YANDEX_EMBEDDER_BASE_URL=https://your.yandex.endpoint.url
+   YANDEX_EMBEDDER_BASE_URL=https://llm.api.cloud.yandex.net/v1
    YANDEX_EMBEDDER_FOLDER_ID=your_yandex_folder_id
+
+   # Vector store for embeddings
+   QDRANT_HOST=localhost
+   QDRANT_PORT=6333
    ```
 
-2. **Check out the example script** for basic usage:
+2. **Check out the complete working example**:
    ```bash
    uv run python scripts/yandex_embedder_mem0_example.py
    ```
 
-3. **For detailed documentation and advanced usage**, see [`ai/embeddings/README.md`](ai/embeddings/README.md).
+3. **For comprehensive documentation, configuration details, and advanced usage**, see [`ai/embeddings/README.md`](ai/embeddings/README.md).
 
-The YandexEmbedder automatically registers with mem0 when imported, so you can use it by simply configuring mem0 with the "openai" provider (it will be automatically replaced with the YandexEmbedder).
+The YandexEmbedder automatically registers with mem0 when imported, so you can use it by simply configuring mem0 with the "openai" provider (it will be automatically replaced with the YandexEmbedder). All configuration is handled automatically through the settings system - no manual config building required.
 
 ## How to trace your agentic workflow using LangFuse
 
@@ -196,7 +203,7 @@ Refer to [LangFuse integration with LangChain and LangGraph documentation](https
 
 1. Ensure you have Docker installed on your machine.
 
-2. Copy `.env.example` to `.env` and update the environment variables as needed (make sure to set urls relative to docker container names):
+2. Copy `.env.example` to `.env` and update the environment variables as needed (make sure to set urls relative to docker container names). See [`ai/embeddings/README.md`](ai/embeddings/README.md) for complete environment variable reference:
 ```bash
 cp .env.example .env
 ```
