@@ -33,7 +33,7 @@ import sys
 # Add current directory to Python path for local imports
 sys.path.insert(0, ".")
 
-from mem0 import Memory
+from mem0 import AsyncMemory
 
 # Import and register our custom YandexEmbedder with mem0
 # This monkey-patches mem0's EmbedderFactory to use YandexEmbedder
@@ -116,7 +116,7 @@ async def main():
 
     # Initialize mem0 Memory instance with the complete configuration
     # This creates connections to all configured stores and initializes the embedder
-    m = Memory.from_config(config)
+    m = await AsyncMemory.from_config(config)
 
     # Sample conversation demonstrating memory learning
     # This conversation shows how mem0 can learn user preferences over time
@@ -147,14 +147,14 @@ async def main():
     # 1. Extract facts from the conversation using the LLM
     # 2. Generate embeddings for the content using YandexEmbedder
     # 3. Store everything in the vector store and graph store
-    result = m.add(messages, user_id="john")
+    result = await m.add(messages, user_id="john")
     await logger.info(f"Added messages to memory: {result}")
 
     # Search the memory using semantic search
     # This demonstrates how YandexEmbedder enables accurate retrieval
     # The search query will be embedded and compared against stored memories
     search_query = "What movie genre does John like?"
-    search_result = m.search(search_query, user_id="john")
+    search_result = await m.search(search_query, user_id="john")
     await logger.info(f"Search result for '{search_query}': {search_result}")
 
     # Clean shutdown of logging system
