@@ -25,7 +25,8 @@ Basic Usage:
         folder_id="your_folder_id",
         doc_model="text-search-doc",
         query_model="text-search-query",
-        model_version="latest"
+        doc_model_version="latest",
+        query_model_version="latest"
     )
     embedder = YandexEmbedder(config)
 
@@ -70,7 +71,8 @@ class YandexEmbedderConfig(BaseEmbedderConfig):
         base_url (str): Yandex API endpoint URL
         doc_model (str): Model name for document embeddings (default: "text-search-doc")
         query_model (str): Model name for query embeddings (default: "text-search-query")
-        model_version (str): Model version to use (default: "latest")
+        doc_model_version (str): Model version for document embeddings (default: "latest")
+        query_model_version (str): Model version for query embeddings (default: "latest")
 
     Example:
         ```python
@@ -81,7 +83,8 @@ class YandexEmbedderConfig(BaseEmbedderConfig):
             embedding_dims=256,  # Yandex standard
             doc_model="text-search-doc",
             query_model="text-search-query",
-            model_version="latest"
+            doc_model_version="latest",
+            query_model_version="latest"
         )
         ```
     """
@@ -95,7 +98,8 @@ class YandexEmbedderConfig(BaseEmbedderConfig):
         base_url: Optional[str] = None,
         doc_model: Optional[str] = "text-search-doc",
         query_model: Optional[str] = "text-search-query",
-        model_version: Optional[str] = "latest",
+        doc_model_version: Optional[str] = "latest",
+        query_model_version: Optional[str] = "latest",
         **kwargs,
     ):
         """
@@ -116,7 +120,8 @@ class YandexEmbedderConfig(BaseEmbedderConfig):
                                       Defaults to "text-search-doc".
             query_model (str, optional): Model for query embeddings during search.
                                         Defaults to "text-search-query".
-            model_version (str, optional): Model version to use. Defaults to "latest".
+            doc_model_version (str, optional): Model version for document embeddings. Defaults to "latest".
+            query_model_version (str, optional): Model version for query embeddings. Defaults to "latest".
             **kwargs: Additional configuration parameters passed to BaseEmbedderConfig.
 
         Raises:
@@ -137,7 +142,8 @@ class YandexEmbedderConfig(BaseEmbedderConfig):
         self.base_url = base_url
         self.doc_model = doc_model
         self.query_model = query_model
-        self.model_version = model_version
+        self.doc_model_version = doc_model_version
+        self.query_model_version = query_model_version
 
 
 class YandexEmbedder(EmbeddingBase):
@@ -170,7 +176,8 @@ class YandexEmbedder(EmbeddingBase):
         folder_id (str): Yandex Cloud folder ID
         doc_model (str): Model for document embeddings
         query_model (str): Model for query embeddings
-        model_version (str): Model version (default: "latest")
+        doc_model_version (str): Model version for document embeddings (default: "latest")
+        query_model_version (str): Model version for query embeddings (default: "latest")
 
     Example:
         ```python
@@ -184,7 +191,8 @@ class YandexEmbedder(EmbeddingBase):
             folder_id="your_folder_id",
             doc_model="text-search-doc",
             query_model="text-search-query",
-            model_version="latest"
+            doc_model_version="latest",
+            query_model_version="latest"
         )
         embedder = YandexEmbedder(config)
 
@@ -217,7 +225,8 @@ class YandexEmbedder(EmbeddingBase):
                 folder_id=settings.yandex_embedder.folder_id,
                 doc_model=settings.yandex_embedder.doc_model,
                 query_model=settings.yandex_embedder.query_model,
-                model_version=settings.yandex_embedder.model_version,
+                doc_model_version=settings.yandex_embedder.doc_model_version,
+                query_model_version=settings.yandex_embedder.query_model_version,
                 embedding_dims=settings.yandex_embedder.embedding_dims,
             )
         elif not isinstance(config, YandexEmbedderConfig):
@@ -231,7 +240,8 @@ class YandexEmbedder(EmbeddingBase):
                 or getattr(config, "base_url", None) or settings.yandex_embedder.base_url,
                 doc_model=getattr(config, "doc_model", None) or settings.yandex_embedder.doc_model,
                 query_model=getattr(config, "query_model", None) or settings.yandex_embedder.query_model,
-                model_version=getattr(config, "model_version", None) or settings.yandex_embedder.model_version,
+                doc_model_version=getattr(config, "doc_model_version", None) or settings.yandex_embedder.doc_model_version,
+                query_model_version=getattr(config, "query_model_version", None) or settings.yandex_embedder.query_model_version,
             )
             config = yandex_config
 
@@ -245,8 +255,9 @@ class YandexEmbedder(EmbeddingBase):
         )
         folder_id = getattr(self.config, "folder_id", None)
 
-        # Set model version and dimensions (Yandex-specific defaults)
-        self.model_version = getattr(self.config, "model_version", "latest")
+        # Set model versions and dimensions (Yandex-specific defaults)
+        self.doc_model_version = getattr(self.config, "doc_model_version", "latest")
+        self.query_model_version = getattr(self.config, "query_model_version", "latest")
         self.config.embedding_dims = self.config.embedding_dims or 256
 
         # Validate required configuration parameters
@@ -297,11 +308,11 @@ class YandexEmbedder(EmbeddingBase):
             ```python
             # For document operations
             model = embedder._get_model_for_action("add")
-            # Returns: "emb://folder123/text-search-doc/latest"
+            # Returns: "emb://folder123/text-search-doc/doc_version"
 
             # For search operations
             model = embedder._get_model_for_action("search")
-            # Returns: "emb://folder123/text-search-query/latest"
+            # Returns: "emb://folder123/text-search-query/query_version"
             ```
 
         Note:
@@ -312,12 +323,14 @@ class YandexEmbedder(EmbeddingBase):
         if memory_action == "search":
             # Use query model for search operations
             model_type = self.query_model
+            version = self.query_model_version
         else:
             # Use document model for add/update operations (default)
             model_type = self.doc_model
+            version = self.doc_model_version
 
         # Construct full model path: emb://folder_id/model_type/version
-        return f"emb://{self.folder_id}/{model_type}/{self.model_version}"
+        return f"emb://{self.folder_id}/{model_type}/{version}"
 
     def _get_trimmed_text(self, text: str) -> str:
         r"""

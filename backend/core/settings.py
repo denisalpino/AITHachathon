@@ -131,17 +131,19 @@ class YandexEmbedderSettings(BaseSettings):
         folder_id (str): Folder ID for Yandex Embedder.
         doc_model (str): Model name for document embeddings.
         query_model (str): Model name for query embeddings.
-        model_version (str): Model version to use (default: "latest").
+        doc_model_version (str): Model version for document embeddings (default: "latest").
+        query_model_version (str): Model version for query embeddings (default: "latest").
         embedding_dims (int): Embedding dimensions (256 for Yandex).
     """
 
     api_key: str
     base_url: str
     folder_id: str
-    doc_model: str = Field(alias="YANDEX_EMBEDDER_DOC_MODEL_NAME", default="text-search-doc")
-    query_model: str = Field(alias="YANDEX_EMBEDDER_QUERY_MODEL_NAME", default="text-search-query")
-    model_version: str = Field(alias="YANDEX_EMBEDDER_DOC_MODEL_NAME_VERSION", default="latest")
-    embedding_dims: int = 256  # Yandex Embedder uses 256 dimensions
+    doc_model: str = Field(alias="DOC_MODEL", default="text-search-doc")
+    query_model: str = Field(alias="QUERY_MODEL", default="text-search-query")
+    doc_model_version: str = Field(alias="DOC_MODEL_VERSION", default="latest")
+    query_model_version: str = Field(alias="QUERY_MODEL_VERSION", default="latest")
+    embedding_dims: int = Field(alias="EMBEDDING_DIMS", default=256)
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -151,36 +153,6 @@ class YandexEmbedderSettings(BaseSettings):
         extra="ignore",
     )
 
-    @property
-    def doc_model_name(self) -> str:
-        """
-        Get the full model name for document embeddings in format of emb://{folder_id}/{doc_model}/{model_version}.
-
-        Returns:
-            str: The full model name for document embeddings.
-        """
-        return f"emb://{self.folder_id}/{self.doc_model}/{self.model_version}"
-
-    @property
-    def query_model_name(self) -> str:
-        """
-        Get the full model name for query embeddings in format of emb://{folder_id}/{query_model}/{model_version}.
-
-        Returns:
-            str: The full model name for query embeddings.
-        """
-        return f"emb://{self.folder_id}/{self.query_model}/{self.model_version}"
-
-    @property
-    def model_name(self) -> str:
-        """
-        Get the default model name for backward compatibility.
-        Returns the query model name.
-
-        Returns:
-            str: The query model name for backward compatibility.
-        """
-        return self.query_model_name
 
 
 class LangfuseSettings(BaseSettings):
