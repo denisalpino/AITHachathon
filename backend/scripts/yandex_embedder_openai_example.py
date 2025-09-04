@@ -118,7 +118,9 @@ async def main():
     doc_embeddings = np.array(doc_embeddings)
     await logger.info(f"Generated embeddings for {len(documents)} documents")
 
-    def vector_search(query: str, doc_embeddings: np.ndarray, documents: list, top_k: int = 1):
+    def vector_search(
+        query: str, doc_embeddings: np.ndarray, documents: list, top_k: int = 1
+    ):
         """
         Perform vector search using cosine similarity.
 
@@ -138,7 +140,9 @@ async def main():
         """
         # Phase 2: Generate query embedding using text-search-query model
         # This model is optimized for search queries and retrieval
-        query_model = f"emb://{settings.yandex_embedder.folder_id}/text-search-query/latest"
+        query_model = (
+            f"emb://{settings.yandex_embedder.folder_id}/text-search-query/latest"
+        )
         normalized_query = get_trimmed_text(query)
 
         # Generate query embedding

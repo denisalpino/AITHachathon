@@ -96,6 +96,9 @@ async def main():
     The example shows how the agent can remember previous interactions
     within the same conversation thread, demonstrating persistent memory.
     """
+    # Initialize structured logging
+    logger = await setup_logger(__name__)
+
     # Phase 1: Initialize LangFuse for tracing and monitoring
     # LangFuse provides observability into AI agent behavior and performance
     await logger.info("Initializing LangFuse client for tracing...")
@@ -108,9 +111,6 @@ async def main():
 
     # Set up LangFuse callback handler for LangChain/LangGraph tracing
     langfuse_handler = CallbackHandler(public_key=settings.langfuse.public_key)
-
-    # Initialize structured logging
-    logger = await setup_logger(__name__)
 
     # Phase 2: Initialize the language model
     # Using YandexGPT through OpenAI-compatible interface for better tool support
@@ -164,7 +164,7 @@ async def main():
             {"messages": [{"role": "user", "content": "What's 10+2?"}]},
             {
                 "configurable": {"thread_id": "0"},  # Thread ID for memory isolation
-                "callbacks": [langfuse_handler]       # Enable LangFuse tracing
+                "callbacks": [langfuse_handler],  # Enable LangFuse tracing
             },
             stream_mode="values",  # Stream intermediate values
         ):
@@ -177,8 +177,10 @@ async def main():
         async for event in graph.astream(
             {"messages": [{"role": "user", "content": "What did I ask before?"}]},
             {
-                "configurable": {"thread_id": "0"},  # Same thread ID to access previous memory
-                "callbacks": [langfuse_handler]
+                "configurable": {
+                    "thread_id": "0"
+                },  # Same thread ID to access previous memory
+                "callbacks": [langfuse_handler],
             },
             stream_mode="values",
         ):

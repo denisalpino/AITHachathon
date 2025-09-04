@@ -80,9 +80,9 @@ async def main():
     # Initialize ChatOpenAI client configured for YandexGPT
     # This uses Yandex's OpenAI-compatible API endpoint
     llm = ChatOpenAI(
-        api_key=settings.yandex_gpt.api_key,      # Yandex API key from settings
-        base_url=settings.yandex_gpt.base_url,    # Yandex API base URL
-        model_name=settings.yandex_gpt.model_name, # Yandex model (e.g., yandexgpt-lite)
+        api_key=settings.yandex_gpt.api_key,  # Yandex API key from settings
+        base_url=settings.yandex_gpt.base_url,  # Yandex API base URL
+        model_name=settings.yandex_gpt.model_name,  # Yandex model (e.g., yandexgpt-lite)
     )
 
     # Create a LangChain chain using the pipe operator (LCEL - LangChain Expression Language)
