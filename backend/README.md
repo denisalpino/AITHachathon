@@ -1,30 +1,34 @@
-# Backend
+# Backend - Career Coach AI
 
-This folder contains the backend code for the AI-powered application, which is built using Python with modern async frameworks and integrates multiple AI services including Yandex Cloud foundation models, vector databases, and graph databases.
+This folder contains the backend code for the **Career Coach AI Companion** - an intelligent career development platform built for the Yandex High Education AI Hackathon. The system analyzes job market data, conducts personalized career assessments, and generates development plans using advanced AI technologies.
 
-# Technology stack
+# Technology Stack
 
 - **Language**: Python 3.11+
 - **Package Management**: uv for fast, reliable dependency management
 - **AI Services**:
-  - YandexGPT for conversational AI and text generation
-  - Yandex Embedder for semantic search and embeddings (256 dimensions)
-  - LangChain/LangGraph for agent orchestration and tool integration
+  - YandexGPT for conversational career coaching and assessment
+  - Yandex Embedder for semantic search and skills matching (256 dimensions)
+  - LangChain/LangGraph for career assessment workflows and agent orchestration
+- **Career Data Processing**:
+  - Job vacancy parsing from HH.ru, Career.Habr, Yandex Job
+  - Skills matrix analysis and competency mapping
+  - Salary data aggregation and market intelligence
 - **Databases**:
-  - PostgreSQL for application data and LangGraph checkpointer
-  - Qdrant for vector storage and similarity search
-  - Neo4j for graph-based memory and relationships
-  - ClickHouse for analytics and tracing data
+  - PostgreSQL for user profiles and career assessment data
+  - Qdrant for vector storage of skills and job requirements
+  - Neo4j for career path modeling and professional relationships
+  - ClickHouse for analytics and market trend analysis
 - **Infrastructure**:
   - Docker Compose for container orchestration
-  - MinIO for object storage
-  - Redis for caching and session management
+  - MinIO for storing career documents and resources
+  - Redis for caching job market data and user sessions
 - **Monitoring & Tracing**:
-  - LangFuse for AI agent observability and tracing
-  - Structured logging with aiologger
+  - LangFuse for AI coaching session observability and tracing
+  - Structured logging with aiologger for career assessment analytics
 - **Development Tools**:
   - ruff for linting and code formatting
-  - pytest for testing (when implemented)
+  - pytest for testing career coaching logic
 
 # Project structure
 

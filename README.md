@@ -1,40 +1,42 @@
-# 🤖 AITHachathon
+# 🎯 Career Coach AI Companion
 
-An AI-powered application built for the AI Hackathon, featuring advanced conversational AI capabilities with memory persistence, semantic search, and multi-modal AI integrations.
+**Yandex High Education AI Hackathon Project**
+
+An intelligent career development platform that helps users design their professional trajectory by analyzing market demands and providing personalized growth recommendations.
 
 ## 🌟 Overview
 
-This project demonstrates a modern AI application architecture that combines:
-- **Conversational AI** using YandexGPT for natural language processing
-- **Semantic Search** with Yandex Embeddings and vector databases
-- **Memory Management** using mem0 for persistent conversation context
-- **Agent Orchestration** with LangGraph for complex task execution
-- **Multi-database Architecture** supporting PostgreSQL, Qdrant, Neo4j, and ClickHouse
-- **Tracing & Monitoring** with LangFuse for AI observability
+This AI-powered career coaching system combines advanced technologies to create personalized career development plans:
+
+- **Market Intelligence**: Analyzes job vacancies from HH, Career.Habr, Yandex Job, and other platforms
+- **Career Mapping**: Builds comprehensive professional landscapes with roles, skills, technologies, and salary data
+- **Personalized Coaching**: 3-stage conversational assessment to understand user context and goals
+- **Development Planning**: Creates 1-2 year growth plans with courses, projects, and skill-building activities
+- **Real-time Recommendations**: Suggests relevant job openings and career transitions
 
 ## 🏗️ Architecture
 
 ```
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   Frontend      │    │   Backend       │    │   External      │
-│   (Planned)     │    │   (Python)      │◄──►│   Services      │
+│   Frontend      │    │   Backend       │    │   Job Market    │
+│   (Planned)     │    │   (Python)      │◄──►│   Data Sources   │
 │                 │    │                 │    │                 │
-│ • Not Implemented│    │ • AI Services   │    │ • Yandex Cloud  │
-│ • Future UI     │    │ • LangGraph     │    │ • LangFuse      │
-│ • API Ready     │    │ • Memory Mgmt   │    │ • Vector DBs    │
+│ • Career UI     │    │ • Career Coach  │    │ • HH.ru         │
+│ • Interview Flow│    │ • AI Assessment │    │ • Career.Habr   │
+│ • Progress Viz  │    │ • Plan Generator│    │ • Yandex Job    │
 └─────────────────┘    └─────────────────┘    └─────────────────┘
-                              │
-                              ▼
-                   ┌─────────────────┐
-                   │   Databases     │
-                   │                 │
-                   │ • PostgreSQL    │
-                   │ • Qdrant        │
-                   │ • Neo4j         │
-                   │ • ClickHouse    │
-                   │ • Redis         │
-                   │ • MinIO         │
-                   └─────────────────┘
+                               │
+                               ▼
+                    ┌─────────────────┐
+                    │   Career Data   │
+                    │   & Analytics   │
+                    │                 │
+                    │ • Skills Matrix │
+                    │ • Salary Data   │
+                    │ • Career Paths  │
+                    │ • Course Recs   │
+                    │ • Job Matching  │
+                    └─────────────────┘
 ```
 
 ## 📁 Project Structure
@@ -178,23 +180,23 @@ See [backend/.env.example](backend/.env.example) for complete configuration opti
 
 ## 🎯 Key Features
 
-### 🤖 AI Capabilities
-- **Conversational AI**: Natural language processing with YandexGPT
-- **Semantic Search**: Vector-based search with 256-dimensional embeddings
-- **Memory Management**: Persistent conversation context with mem0
-- **Agent Orchestration**: Complex task execution with LangGraph
+### 🤖 Career Coaching AI
+- **3-Stage Interview Process**: Assess current position, goals, and competency levels
+- **Personalized Career Mapping**: Build professional trajectories with roles, skills, technologies
+- **Market Intelligence**: Analyze job vacancies from HH, Career.Habr, Yandex Job platforms
+- **Development Planning**: Create 1-2 year growth plans with courses and skill-building activities
 
-### 🗄️ Data Management
-- **Multi-Database Support**: PostgreSQL, Qdrant, Neo4j, ClickHouse
-- **Vector Storage**: High-performance similarity search
-- **Graph Relationships**: Knowledge graph capabilities
-- **Analytics**: Real-time data processing and insights
+### 🗄️ Career Data Analytics
+- **Skills Matrix**: Comprehensive mapping of hard/soft skills and competencies
+- **Salary Intelligence**: Real-time salary data analysis and market positioning
+- **Career Path Modeling**: Professional progression trajectories and transition recommendations
+- **Course Recommendations**: Curated learning paths and educational resources
 
-### 📊 Monitoring & Observability
-- **AI Tracing**: Complete request/response tracking with LangFuse
-- **Performance Metrics**: Response times and usage analytics
-- **Error Tracking**: Comprehensive error logging and debugging
-- **Real-time Dashboards**: Visual monitoring interfaces
+### 📊 Job Market Integration
+- **Vacancy Analysis**: Automated parsing and analysis of job postings
+- **Competency Matching**: Compare user skills with market requirements
+- **Real-time Recommendations**: Suggest relevant job openings and career transitions
+- **Industry Insights**: Trends analysis and market demand forecasting
 
 ## 📚 Documentation
 
@@ -221,34 +223,49 @@ The application runs multiple services via Docker Compose:
 
 ## 🔍 Example Usage
 
-### Basic AI Conversation
+### Career Assessment Interview
 ```python
 # See backend/scripts/yandex_gpt_langchain_example.py
 from langchain_openai import ChatOpenAI
+from langchain_core.prompts import PromptTemplate
 
+# Initialize YandexGPT for career coaching
 llm = ChatOpenAI(
     api_key="your_yandex_key",
     base_url="https://llm.api.cloud.yandex.net/v1",
     model_name="yandexgpt-lite"
 )
 
-response = llm.invoke("What is artificial intelligence?")
-print(response.content)
+# Stage 1: Assess current position and experience
+template = "Based on this experience: {experience}, what career level would you assess?"
+prompt = PromptTemplate.from_template(template)
+chain = prompt | llm
+
+response = chain.invoke("5 years as Python developer, led 3 projects")
+print(f"Career Assessment: {response.content}")
 ```
 
-### Memory-Persistent Agent
+### Skills Gap Analysis
 ```python
 # See backend/scripts/langgraph_with_checkpointer_example.py
 from mem0 import Memory
 
+# Configure memory for career development tracking
 config = {
-    "vector_store": {"provider": "qdrant", "config": {...}},
-    "embedder": {"provider": "openai", "config": {...}},
-    "llm": {"provider": "openai", "config": {...}}
+    "vector_store": {"provider": "qdrant", "config": {"host": "localhost", "port": 6333}},
+    "embedder": {"provider": "openai", "config": {"api_key": "your_yandex_key"}},
+    "llm": {"provider": "openai", "config": {"api_key": "your_yandex_key"}}
 }
 
 memory = Memory.from_config(config)
-# Agent maintains conversation history across sessions
+
+# Analyze skills gap for career transition
+current_skills = ["Python", "Django", "PostgreSQL"]
+target_role = "Data Scientist"
+required_skills = ["Python", "Pandas", "Scikit-learn", "SQL", "Statistics"]
+
+gaps = set(required_skills) - set(current_skills)
+print(f"Skills to develop: {list(gaps)}")
 ```
 
 ## 🤝 Contributing

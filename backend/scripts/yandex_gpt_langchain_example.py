@@ -34,6 +34,8 @@ Technical Details:
 - Demonstrates LangChain Expression Language (LCEL) with the pipe operator
 - Shows proper async logging integration
 - Compatible with YandexGPT models like yandexgpt-lite and yandexgpt
+- Uses OpenAI-compatible interface for better tool support
+- Demonstrates proper error handling and logging patterns
 """
 
 import asyncio

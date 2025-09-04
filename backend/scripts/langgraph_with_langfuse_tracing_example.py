@@ -1,9 +1,61 @@
+"""
+LangGraph with LangFuse Tracing Example
+
+This script demonstrates how to integrate LangGraph agents with LangFuse for comprehensive
+tracing and monitoring of AI agent workflows. It showcases the complete setup for:
+
+1. LangFuse client initialization and configuration
+2. LangGraph ReAct agent creation with tool integration
+3. Real-time tracing of agent execution and decision-making
+4. Structured logging integration with async operations
+
+The example creates a simple math agent that can perform addition operations,
+demonstrating how LangFuse captures the agent's reasoning process, tool usage,
+and performance metrics.
+
+Key Features Demonstrated:
+- ✅ LangFuse tracing integration with LangGraph
+- ✅ ReAct agent pattern with structured tools
+- ✅ Async event streaming from agent execution
+- ✅ Comprehensive logging and monitoring setup
+- ✅ YandexGPT integration via OpenAI-compatible interface
+
+Prerequisites:
+- Yandex Cloud account with foundation models access
+- LangFuse instance running (via docker-compose)
+- Environment variables configured in settings
+- Required packages: langfuse, langchain-openai, langgraph, langchain-core
+
+Usage:
+    cd backend
+    uv run python scripts/langgraph_with_langfuse_tracing_example.py
+
+Expected Output:
+    Real-time streaming of agent events including:
+    - Agent reasoning and thought process
+    - Tool execution and results
+    - Final response generation
+    - Complete trace data in LangFuse dashboard
+
+Technical Details:
+- Uses LangGraph's create_react_agent for ReAct pattern implementation
+- Integrates LangFuse CallbackHandler for comprehensive tracing
+- Demonstrates async event streaming with astream()
+- Shows proper tool definition using StructuredTool
+- Compatible with YandexGPT models through OpenAI interface
+
+For more information:
+- LangFuse Documentation: https://langfuse.com/docs
+- LangGraph Agents: https://langchain-ai.github.io/langgraph/tutorials/introduction/
+- ReAct Pattern: https://arxiv.org/abs/2210.03629
+"""
+
 import sys
 import asyncio
 
-# Integration with LangFuse for tracing and monitoring
+# LangFuse integration for AI agent tracing and monitoring
+# Provides comprehensive observability for LangChain/LangGraph applications
 # See: https://langfuse.com/integrations/frameworks/langchain
-# And: https://langfuse.com/guides/cookbook/example_langgraph_agents
 from langfuse.langchain import CallbackHandler
 from langchain_openai import ChatOpenAI
 from langchain_core.tools.structured import StructuredTool
