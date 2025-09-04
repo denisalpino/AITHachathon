@@ -79,6 +79,7 @@ async def main():
         kwargs=connection_kwargs,
     ) as pool:
         checkpointer = AsyncPostgresSaver(pool)
+        await checkpointer.setup() # Create necessary tables if they don't exist
         # Create the ReAct agent graph with memory persistence
         graph = create_react_agent(
             model=llm,
