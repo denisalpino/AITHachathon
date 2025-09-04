@@ -1,50 +1,31 @@
 """
-Yandex Embedder implementation for mem0 integration.
+Yandex Embedder for mem0 integration.
 
-This module provides a custom embedder that seamlessly integrates Yandex's
-OpenAI-compatible embedding API with mem0's memory management system.
+Provides a custom embedder that integrates Yandex's OpenAI-compatible embedding API with mem0's memory system.
 
-Key Features:
-- ✅ Resolves "Base64 encoding format is not supported" error
-- ✅ Memory-action aware model selection (doc vs query models)
-- ✅ Automatic configuration from environment variables
-- ✅ Seamless mem0 integration without source code modifications
-- ✅ Proper error handling and validation
+Features:
+- Resolves Base64 encoding errors by using encoding_format="float"
+- Memory-action aware model selection (text-search-doc for add/update, text-search-query for search)
+- Automatic configuration from core.settings
+- Seamless mem0 integration without code modifications
+- Comprehensive error handling
 
-Basic Usage:
-    ```python
-    from ai.embeddings.yandex import YandexEmbedder, YandexEmbedderConfig
+Usage:
+    from ai.embeddings.yandex import YandexEmbedder
 
-    # Using settings (recommended - automatically loads from core.settings)
     embedder = YandexEmbedder()
-
-    # Or with explicit configuration
-    config = YandexEmbedderConfig(
-        api_key="your_api_key",
-        base_url="https://llm.api.cloud.yandex.net/v1",
-        folder_id="your_folder_id",
-        doc_model="text-search-doc",
-        query_model="text-search-query",
-        doc_model_version="latest",
-        query_model_version="latest"
-    )
-    embedder = YandexEmbedder(config)
-
-    # Generate embeddings
-    doc_embedding = embedder.embed("Document text", memory_action="add")
-    query_embedding = embedder.embed("Search query", memory_action="search")
-    ```
+    doc_emb = embedder.embed("Document text", memory_action="add")
+    query_emb = embedder.embed("Search query", memory_action="search")
 
 Configuration:
-    Configuration is automatically loaded from core.settings.yandex_embedder
-    when no explicit config is provided. This allows seamless integration
-    with the application's configuration system.
+    Automatically loaded from core.settings.yandex_embedder.
+    Supports environment variables for all parameters.
 
 Technical Details:
-- Uses 256-dimensional embeddings (Yandex standard)
-- Supports text-search-doc and text-search-query models
+- 256-dimensional embeddings (Yandex standard)
+- Uses text-search-doc and text-search-query models
 - Compatible with mem0's EmbeddingBase interface
-- Handles text normalization and error recovery
+- Handles text normalization and API errors
 """
 
 from typing import Literal, Optional
@@ -57,40 +38,20 @@ from mem0.embeddings.base import EmbeddingBase
 from core.settings import settings
 from core.logging import setup_logger
 
-logger = asyncio.run(setup_logger(__name__))
-
 
 class YandexEmbedderConfig(BaseEmbedderConfig):
     """
-    Configuration class for YandexEmbedder.
+    Configuration for YandexEmbedder.
 
-    Extends BaseEmbedderConfig with Yandex-specific parameters including
-    folder ID, base URL, and model selection for different memory operations.
-
-    This class handles the configuration validation and provides defaults
-    appropriate for Yandex's embedding API.
+    Extends BaseEmbedderConfig with Yandex-specific parameters.
 
     Attributes:
-        folder_id (str): Yandex Cloud folder ID for API access
-        base_url (str): Yandex API endpoint URL
-        doc_model (str): Model name for document embeddings (default: "text-search-doc")
-        query_model (str): Model name for query embeddings (default: "text-search-query")
-        doc_model_version (str): Model version for document embeddings (default: "latest")
-        query_model_version (str): Model version for query embeddings (default: "latest")
-
-    Example:
-        ```python
-        config = YandexEmbedderConfig(
-            api_key="your_api_key",
-            base_url="https://llm.api.cloud.yandex.net/foundationModels/v1/",
-            folder_id="your_folder_id",
-            embedding_dims=256,  # Yandex standard
-            doc_model="text-search-doc",
-            query_model="text-search-query",
-            doc_model_version="latest",
-            query_model_version="latest"
-        )
-        ```
+        folder_id: Yandex Cloud folder ID
+        base_url: Yandex API endpoint URL
+        doc_model: Model for document embeddings (default: "text-search-doc")
+        query_model: Model for query embeddings (default: "text-search-query")
+        doc_model_version: Model version for documents (default: "latest")
+        query_model_version: Model version for queries (default: "latest")
     """
 
     def __init__(
@@ -154,75 +115,26 @@ class YandexEmbedder(EmbeddingBase):
     """
     Yandex Embedder implementation for mem0 integration.
 
-    This embedder provides seamless integration between Yandex's embedding API
-    and mem0's memory management system, resolving compatibility issues and
-    optimizing performance for different memory operations.
-
-    Key Features:
-    - **Base64 Error Resolution**: Explicitly sets encoding_format="float" to avoid
-      Yandex API compatibility issues
-    - **Memory-Action Aware**: Automatically selects appropriate models based on
-      operation type (document vs query models)
-    - **Flexible Configuration**: Supports both explicit config objects and
-      environment variable-based setup
-    - **Error Handling**: Comprehensive validation and error messages for
-      configuration and API issues
-
-    Model Selection:
-    - **Add/Update Operations**: Uses `text-search-doc` model for optimal
-      document indexing and storage
-    - **Search Operations**: Uses `text-search-query` model for optimal
-      semantic search and retrieval
+    Integrates Yandex's embedding API with mem0's memory system.
+    Automatically selects appropriate models based on memory action.
+    Always uses configuration from core.settings.
 
     Attributes:
-        config (YandexEmbedderConfig): Configuration object
-        client (OpenAI): OpenAI-compatible client for Yandex API
-        folder_id (str): Yandex Cloud folder ID
-        doc_model (str): Model for document embeddings
-        query_model (str): Model for query embeddings
-        doc_model_version (str): Model version for document embeddings (default: "latest")
-        query_model_version (str): Model version for query embeddings (default: "latest")
+        config: YandexEmbedderConfig instance
+        client: OpenAI client for Yandex API
 
     Example:
-        ```python
-        # Using settings (recommended)
         embedder = YandexEmbedder()
-
-        # Or with explicit configuration
-        config = YandexEmbedderConfig(
-            api_key="your_key",
-            base_url="https://llm.api.cloud.yandex.net/v1",
-            folder_id="your_folder_id",
-            doc_model="text-search-doc",
-            query_model="text-search-query",
-            doc_model_version="latest",
-            query_model_version="latest"
-        )
-        embedder = YandexEmbedder(config)
-
-        # Generate embeddings
-        doc_emb = embedder.embed("Document text", memory_action="add")
-        query_emb = embedder.embed("Search query", memory_action="search")
-        ```
+        embedding = embedder.embed("text", memory_action="add")
     """
 
     def __init__(self, config: YandexEmbedderConfig | None = None):
         """
-        Initialize YandexEmbedder with configuration.
+        Initialize YandexEmbedder.
 
-        Args:
-            config (YandexEmbedderConfig, optional): Configuration object.
-                If None or empty, will use settings from core.settings.
-                If BaseEmbedderConfig provided, will convert to YandexEmbedderConfig.
-
-        Note:
-            Configuration priority order:
-            1. Explicit config parameter
-            2. Settings from core.settings (when config is None or empty)
+        Configuration is automatically loaded from core.settings.
+        The config parameter is ignored - no need to pass configuration.
         """
-        # if config:
-        #     asyncio.run(logger.warn("YandexEmbedder do not need explicit config. Your config will be replaced by settings."))
-
         config = YandexEmbedderConfig(
             api_key=settings.yandex_embedder.api_key,
             base_url=settings.yandex_embedder.base_url,

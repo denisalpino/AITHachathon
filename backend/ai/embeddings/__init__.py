@@ -1,41 +1,26 @@
 """
 Custom embeddings module for backend AI services.
 
-This module provides specialized embedding implementations and seamless integrations
-with external AI services, enabling advanced memory and retrieval capabilities.
+Provides specialized embedding implementations and integrations with external AI services for advanced memory and retrieval.
 
-Main Components:
-- **YandexEmbedder**: Custom embedder for Yandex Cloud foundation models
-- **Factory Registration**: Automatic integration with mem0's embedder system
-- **Environment Configuration**: Support for environment-based setup
-
-Key Features:
-- ✅ **Seamless mem0 Integration**: Monkey-patching for drop-in replacement
-- ✅ **Yandex Cloud Support**: Native integration with Yandex embedding APIs
-- ✅ **Auto-registration**: No manual setup required when importing
-- ✅ **Environment Variables**: Flexible configuration via env vars
+Components:
+- YandexEmbedder: Custom embedder for Yandex Cloud foundation models
+- Factory registration: Automatic integration with mem0's embedder system
+- Environment configuration: Support for environment-based setup
 
 Usage:
-    ```python
-    # Import automatically registers YandexEmbedder with mem0
     from ai.embeddings import YandexEmbedder
 
-    # Now mem0 will use YandexEmbedder when configured with "openai" provider
+    # mem0 automatically uses YandexEmbedder when configured with "openai" provider
     from mem0 import Memory
 
     config = {
         "embedder": {
-            "provider": "openai",  # Will use YandexEmbedder
-            "config": {
-                "api_key": "your_key",
-                "openai_base_url": "https://your.yandex.endpoint.url",
-                "model": "text-search-doc",
-            },
+            "provider": "openai",
+            "config": {"api_key": "key", "openai_base_url": "yandex_endpoint"}
         }
     }
-
     memory = Memory.from_config(config)
-    ```
 """
 
 from mem0.utils.factory import EmbedderFactory
@@ -47,37 +32,13 @@ def register_custom_embedders():
     """
     Register custom embedders with mem0's EmbedderFactory.
 
-    This function performs monkey-patching to seamlessly integrate YandexEmbedder
-    with mem0's embedder system. When mem0 requests an "openai" embedder, it will
-    automatically receive our YandexEmbedder instead.
+    Performs monkey-patching to integrate YandexEmbedder with mem0.
+    When mem0 requests "openai" embedder, it gets YandexEmbedder instead.
 
     Technical Details:
-    - **Monkey Patching**: Replaces EmbedderFactory.provider_to_class["openai"]
-    - **Drop-in Replacement**: No changes needed to existing mem0 configurations
-    - **Lazy Loading**: Import path string avoids circular dependencies
-    - **Backward Compatibility**: Maintains existing mem0 API contracts
-
-    Side Effects:
-    - Modifies global EmbedderFactory state
-    - Affects all subsequent mem0 Memory instances
-    - Enables transparent Yandex integration
-
-    Example:
-        ```python
-        # Before registration
-        factory = EmbedderFactory()
-        embedder_class = factory.provider_to_class["openai"]
-        # Returns: <class 'mem0.embeddings.openai.OpenAIEmbedding'>
-
-        # After calling register_custom_embedders()
-        register_custom_embedders()
-        embedder_class = factory.provider_to_class["openai"]
-        # Returns: 'ai.embeddings.yandex.YandexEmbedder' (string path)
-        ```
-
-    Note:
-        This approach avoids Pydantic validation issues that occur when trying
-        to directly replace embedder classes in mem0's factory system.
+    - Replaces EmbedderFactory.provider_to_class["openai"] with YandexEmbedder path
+    - Enables drop-in replacement without configuration changes
+    - Uses string path to avoid circular dependencies
     """
     # Perform monkey-patching: replace OpenAI embedder with YandexEmbedder
     # Uses string path to avoid import-time circular dependencies
