@@ -19,7 +19,7 @@ This AI-powered career coaching system combines advanced technologies to create 
 ```
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
 │   Frontend      │    │   Backend       │    │   Job Market    │
-│   (Planned)     │    │   (Python)      │◄──►│   Data Sources   │
+│   (Planned)     │◄──►│   (Python)      │◄──►│   Data Sources  │
 │                 │    │                 │    │                 │
 │ • Career UI     │    │ • Career Coach  │    │ • HH.ru         │
 │ • Interview Flow│    │ • AI Assessment │    │ • Career.Habr   │
