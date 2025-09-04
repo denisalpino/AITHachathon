@@ -48,12 +48,16 @@ Technical Details:
 """
 
 from typing import Literal, Optional
+import asyncio
 
 from openai import OpenAI
 
 from mem0.configs.embeddings.base import BaseEmbedderConfig
 from mem0.embeddings.base import EmbeddingBase
 from core.settings import settings
+from core.logging import setup_logger
+
+logger = asyncio.run(setup_logger(__name__))
 
 
 class YandexEmbedderConfig(BaseEmbedderConfig):
@@ -216,71 +220,22 @@ class YandexEmbedder(EmbeddingBase):
             1. Explicit config parameter
             2. Settings from core.settings (when config is None or empty)
         """
-        # Use settings if config is None or empty
-        if config is None or (hasattr(config, '__dict__') and not any(getattr(config, attr, None) for attr in ['api_key', 'folder_id', 'base_url', 'openai_base_url'])):
-            # Create configuration from settings
-            config = YandexEmbedderConfig(
-                api_key=settings.yandex_embedder.api_key,
-                base_url=settings.yandex_embedder.base_url,
-                folder_id=settings.yandex_embedder.folder_id,
-                doc_model=settings.yandex_embedder.doc_model,
-                query_model=settings.yandex_embedder.query_model,
-                doc_model_version=settings.yandex_embedder.doc_model_version,
-                query_model_version=settings.yandex_embedder.query_model_version,
-                embedding_dims=settings.yandex_embedder.embedding_dims,
-            )
-        elif not isinstance(config, YandexEmbedderConfig):
-            # Convert BaseEmbedderConfig to YandexEmbedderConfig for compatibility
-            yandex_config = YandexEmbedderConfig(
-                model=getattr(config, "model", None),
-                api_key=getattr(config, "api_key", None) or settings.yandex_embedder.api_key,
-                embedding_dims=getattr(config, "embedding_dims", None) or settings.yandex_embedder.embedding_dims,
-                folder_id=getattr(config, "folder_id", None) or settings.yandex_embedder.folder_id,
-                base_url=getattr(config, "openai_base_url", None)
-                or getattr(config, "base_url", None) or settings.yandex_embedder.base_url,
-                doc_model=getattr(config, "doc_model", None) or settings.yandex_embedder.doc_model,
-                query_model=getattr(config, "query_model", None) or settings.yandex_embedder.query_model,
-                doc_model_version=getattr(config, "doc_model_version", None) or settings.yandex_embedder.doc_model_version,
-                query_model_version=getattr(config, "query_model_version", None) or settings.yandex_embedder.query_model_version,
-            )
-            config = yandex_config
+        # if config:
+        #     asyncio.run(logger.warn("YandexEmbedder do not need explicit config. Your config will be replaced by settings."))
 
-        # Initialize parent EmbeddingBase class
-        super().__init__(config)
-
-        # Get configuration values from config
-        api_key = self.config.api_key
-        base_url = getattr(self.config, "base_url", None) or getattr(
-            self.config, "openai_base_url", None
+        config = YandexEmbedderConfig(
+            api_key=settings.yandex_embedder.api_key,
+            base_url=settings.yandex_embedder.base_url,
+            folder_id=settings.yandex_embedder.folder_id,
+            doc_model=settings.yandex_embedder.doc_model,
+            query_model=settings.yandex_embedder.query_model,
+            doc_model_version=settings.yandex_embedder.doc_model_version,
+            query_model_version=settings.yandex_embedder.query_model_version,
+            embedding_dims=settings.yandex_embedder.embedding_dims,
         )
-        folder_id = getattr(self.config, "folder_id", None)
-
-        # Set model versions and dimensions (Yandex-specific defaults)
-        self.doc_model_version = getattr(self.config, "doc_model_version", "latest")
-        self.query_model_version = getattr(self.config, "query_model_version", "latest")
-        self.config.embedding_dims = self.config.embedding_dims or 256
-
-        # Validate required configuration parameters
-        if not api_key:
-            raise ValueError(
-                "Yandex API key is required. Check settings.yandex_embedder.api_key"
-            )
-        if not base_url:
-            raise ValueError(
-                "Yandex base URL is required. Check settings.yandex_embedder.base_url"
-            )
-        if not folder_id:
-            raise ValueError(
-                "Yandex folder ID is required. Check settings.yandex_embedder.folder_id"
-            )
-
-        # Store Yandex-specific configuration attributes
-        self.folder_id = folder_id
-        self.doc_model = getattr(self.config, "doc_model", "text-search-doc")
-        self.query_model = getattr(self.config, "query_model", "text-search-query")
-
+        super().__init__(config)
         # Initialize OpenAI-compatible client for Yandex API communication
-        self.client = OpenAI(api_key=api_key, base_url=base_url)
+        self.client = OpenAI(api_key=config.api_key, base_url=config.base_url)
 
     def _get_model_for_action(
         self, memory_action: Literal["add", "search", "update"] | None = None
@@ -322,15 +277,10 @@ class YandexEmbedder(EmbeddingBase):
         """
         if memory_action == "search":
             # Use query model for search operations
-            model_type = self.query_model
-            version = self.query_model_version
+            return f"emb://{self.config.folder_id}/{self.config.query_model}/{self.config.query_model_version}"
         else:
             # Use document model for add/update operations (default)
-            model_type = self.doc_model
-            version = self.doc_model_version
-
-        # Construct full model path: emb://folder_id/model_type/version
-        return f"emb://{self.folder_id}/{model_type}/{version}"
+            return f"emb://{self.config.folder_id}/{self.config.doc_model}/{self.config.doc_model_version}"
 
     def _get_trimmed_text(self, text: str) -> str:
         r"""
