@@ -4,31 +4,19 @@ This folder contains the backend code for the **Career Coach AI Companion** - an
 
 # Technology Stack
 
-- **Language**: Python 3.11+
-- **Package Management**: uv for fast, reliable dependency management
-- **AI Services**:
-  - YandexGPT for conversational career coaching and assessment
-  - Yandex Embedder for semantic search and skills matching (256 dimensions) - see [`ai/embeddings/README.md`](ai/embeddings/README.md) for integration details
-  - LangChain/LangGraph for career assessment workflows and agent orchestration
-- **Career Data Processing**:
-  - Job vacancy parsing from HH.ru, Career.Habr, Yandex Job
-  - Skills matrix analysis and competency mapping
-  - Salary data aggregation and market intelligence
-- **Databases**:
-  - PostgreSQL for user profiles and career assessment data
-  - Qdrant for vector storage of skills and job requirements
-  - Neo4j for career path modeling and professional relationships
-  - ClickHouse for analytics and market trend analysis
-- **Infrastructure**:
-  - Docker Compose for container orchestration
-  - MinIO for storing career documents and resources
-  - Redis for caching job market data and user sessions
-- **Monitoring & Tracing**:
-  - LangFuse for AI coaching session observability and tracing
-  - Structured logging with aiologger for career assessment analytics
-- **Development Tools**:
-  - ruff for linting and code formatting
-  - pytest for testing career coaching logic
+- **python3.12** - Core programming language
+- **pydantic-settings** - Configuration management
+- **LangChain** - LLM orchestration and agent framework
+- **LangGraph** - Agentic workflow management
+- **LangFuse** - Observability and tracing for LLM applications
+- **mem0** - Memory management and vector storage abstraction
+- **YandexGPT** - Foundation models for text generation and embeddings
+- **PostgreSQL** - Relational database for structured data
+- **Qdrant** - Vector database for embeddings storage
+- **Neo4j** - Graph database for relationship data
+- **MinIO** - Object storage for files and media
+- **ClickHouse** - Analytics database for event tracking
+- **Docker & Docker Compose** - Containerization and orchestration
 
 # Project structure
 
@@ -85,26 +73,19 @@ uv sync --dev
 cp .env.example .env
 ```
 
-5. **Set up your Yandex Cloud credentials** (see detailed instructions in `.env.example` and [`ai/embeddings/README.md`](ai/embeddings/README.md)):
-   ```bash
-   # Copy the example file
-   cp .env.example .env
-
-   # Edit the .env file with your Yandex Cloud credentials
-   # Follow the step-by-step guide in .env.example for obtaining API keys
-   # See ai/embeddings/README.md for complete environment variable reference
-   ```
+5. **Set up your Yandex Cloud credentials** (see detailed instructions in `.env.example` and [`ai/embeddings/README.md`](ai/embeddings/README.md))
 
 6. **Start supporting services** (optional, for full functionality):
-   ```bash
-   # Start all services defined in docker-compose
-   docker-compose up -d
+```bash
+# Start all services defined in docker-compose
+docker-compose up -d
 
-   # Or start individual services as needed:
-   # docker-compose up -d postgres qdrant neo4j
-   ```
+# Or start individual services as needed:
+# docker-compose up -d postgres qdrant neo4j
+```
 
 ## How to use YandexGPT with LangChain
+
 Check out example [`scripts/yandex_gpt_langchain_example.py`](scripts/yandex_gpt_langchain_example.py) for a basic usage. For more info, refer to [LangChain YandexGPT docs](https://python.langchain.com/docs/integrations/llms/yandex/) and [Yandex Cloud foundation models docs](https://yandex.cloud/ru/docs/foundation-models/).
 
 ## How to use YandexGPT with LangGraph
@@ -124,20 +105,25 @@ LangGraph supports memory persistence through checkpointers, allowing agents to 
 ### Quick Start
 
 1. **Set up PostgreSQL environment variables** in your `.env` file:
-   ```bash
-   POSTGRES_USER=postgres
-   POSTGRES_PASSWORD=your_password
-   LANGGRAPH_CHECKPOINTER_POSTGRES_DB=langgraph_checkpointer
-   POSTGRES_HOST=localhost
-   POSTGRES_PORT=5433
-   ```
+```bash
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=your_password
+POSTGRES_HOST=localhost
+POSTGRES_PORT=5433
+LANGGRAPH_CHECKPOINTER_POSTGRES_DB=langgraph_checkpointer
+```
 
-2. **Run the example script** to see memory in action:
-   ```bash
-   uv run python scripts/langgraph_with_checkpointer_example.py
-   ```
+2. **Run docker-compose** to start the PostgreSQL service:
+```bash
+docker-compose up -d postgres langfuse-web
+```
 
-3. **For detailed implementation**, see [`scripts/langgraph_with_checkpointer_example.py`](scripts/langgraph_with_checkpointer_example.py).
+3. **Run the example script** to see memory in action:
+```bash
+uv run python scripts/langgraph_with_checkpointer_example.py
+```
+
+4. **For detailed implementation**, see [`scripts/langgraph_with_checkpointer_example.py`](scripts/langgraph_with_checkpointer_example.py).
 
 The example demonstrates how the agent remembers previous interactions within the same thread, showcasing the memory persistence capabilities.
 
@@ -154,41 +140,38 @@ The project includes a custom YandexEmbedder that integrates seamlessly with mem
 
 ### Quick Start
 
-1. **Set up environment variables** in your `.env` file (see [`ai/embeddings/README.md`](ai/embeddings/README.md) for complete list):
-   ```bash
-   # Required Yandex credentials
-   YANDEX_EMBEDDER_API_KEY=your_yandex_api_key
-   YANDEX_EMBEDDER_BASE_URL=https://llm.api.cloud.yandex.net/v1
-   YANDEX_EMBEDDER_FOLDER_ID=your_yandex_folder_id
+1. **Set up environment variables** in your `.env` file (see [`ai/embeddings/README.md`](ai/embeddings/README.md) for complete list)
 
-   # Vector store for embeddings
-   QDRANT_HOST=localhost
-   QDRANT_PORT=6333
-   ```
+2. **Run docker-compose** to start supporting services:
+```bash
+docker-compose up -d qdrant neo4j langfuse-web
+```
 
-2. **Check out the complete working example**:
-   ```bash
-   uv run python scripts/yandex_embedder_mem0_example.py
-   ```
+3. **Check out the complete working example**:
+```bash
+uv run python scripts/yandex_embedder_mem0_example.py
+```
 
-3. **For comprehensive documentation, configuration details, and advanced usage**, see [`ai/embeddings/README.md`](ai/embeddings/README.md).
+4. **For comprehensive documentation, configuration details, and advanced usage**, see [`ai/embeddings/README.md`](ai/embeddings/README.md).
 
 The YandexEmbedder automatically registers with mem0 when imported, so you can use it by simply configuring mem0 with the "openai" provider (it will be automatically replaced with the YandexEmbedder). All configuration is handled automatically through the settings system - no manual config building required.
 
 ## How to trace your agentic workflow using LangFuse
 
-Check out example [`backend/scripts/langgraph_with_langfuse_tracing_example.py`](backend/scripts/langgraph_with_langfuse_tracing_example.py) for basic tracing setup. Before starting this script make sure to set up LangFuse-related `.env` variables, start docker-compose for with langfuse services and obtain secret and public keys, then set them in the `.env` file. Here is step-by step guide:
+Check out example [`backend/scripts/langgraph_with_langfuse_tracing_example.py`](backend/scripts/langgraph_with_langfuse_tracing_example.py) for basic tracing setup. Before starting this script make sure to set up LangFuse-related `.env` variables, start docker-compose for with langfuse services and obtain secret and public keys, then set them in the `.env` file.
+
+### Quick Start
 
 1. Set up LangFuse-related `.env` variables:
-   - Copy `.env.example` to `.env`:
-   ```bash
-   cp .env.example .env
-   ```
-   - Update the `.env` file with your LangFuse credentials.
+- Copy `.env.example` to `.env`:
+```bash
+cp .env.example .env
+```
+- Update the `.env` file with your LangFuse credentials.
 
 2. Start Docker Compose for LangFuse services:
 ```bash
-docker-compose up -d
+docker-compose up -d langfuse-web langfuse-worker postgres
 ```
 
 3. Obtain LangFuse secret and public keys:
@@ -210,7 +193,7 @@ cp .env.example .env
 
 3. Run docker compose:
 ```bash
-docker compose up --build
+docker compose up --build -d
 ```
 
 # Project linting rules
