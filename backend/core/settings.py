@@ -73,7 +73,7 @@ class Mem0Settings(BaseSettings):
         custom_update_memory_prompt (Optional[str]): Custom prompt for update memory.
     """
 
-    history_db_path: str = "/tmp/mem0_history.db"
+    history_db_path: str = "./mem0_history.db"
     version: str = "v1.1"
     custom_fact_extraction_prompt: Optional[str] = None
     custom_update_memory_prompt: Optional[str] = None
