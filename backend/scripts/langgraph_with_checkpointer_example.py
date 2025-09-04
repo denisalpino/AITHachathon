@@ -1,5 +1,5 @@
 """
-LangGraph with PostgreSQL Checkpointer Example
+LangGraph with PostgreSQL Checkpointer Example.
 
 This script demonstrates LangGraph's memory persistence capabilities using PostgreSQL
 as the checkpointer backend. It showcases how to build a conversational agent that
@@ -41,24 +41,25 @@ Technical Details:
 - Shows proper cleanup and resource management
 """
 
-import sys
 import asyncio
+import sys
+
+from langchain_core.tools.structured import StructuredTool
+from langchain_openai import ChatOpenAI
+from langfuse._client.client import Langfuse
 
 # LangFuse integration for AI agent tracing and monitoring
 # See: https://langfuse.com/integrations/frameworks/langchain
 # And: https://langfuse.com/guides/cookbook/example_langgraph_agents
 from langfuse.langchain import CallbackHandler
-from langchain_openai import ChatOpenAI
-from langchain_core.tools.structured import StructuredTool
+from langgraph.checkpoint.postgres.aio import AsyncConnectionPool, AsyncPostgresSaver
 from langgraph.prebuilt import create_react_agent
-from langfuse._client.client import Langfuse
-from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver, AsyncConnectionPool
 
 # Add current directory to sys.path for local imports
 sys.path.insert(0, ".")
 
-from core.settings import settings
 from core.logging import setup_logger
+from core.settings import settings
 
 
 async def sum_two_integers(a: int, b: int) -> int:
@@ -177,9 +178,7 @@ async def main():
         async for event in graph.astream(
             {"messages": [{"role": "user", "content": "What did I ask before?"}]},
             {
-                "configurable": {
-                    "thread_id": "0"
-                },  # Same thread ID to access previous memory
+                "configurable": {"thread_id": "0"},  # Same thread ID to access previous memory
                 "callbacks": [langfuse_handler],
             },
             stream_mode="values",

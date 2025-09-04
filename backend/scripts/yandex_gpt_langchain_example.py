@@ -1,5 +1,5 @@
 """
-Yandex GPT LangChain Example
+Yandex GPT LangChain Example.
 
 This script demonstrates how to use YandexGPT through LangChain's ChatOpenAI interface.
 It showcases the integration between Yandex's foundation models and LangChain's prompt
@@ -41,19 +41,20 @@ Technical Details:
 import asyncio
 import sys
 
+from langchain_core.prompts import PromptTemplate
+
 # Import LangChain components for YandexGPT integration
 # Note: Using ChatOpenAI wrapper instead of native YandexGPT due to tool support limitations
 # See: https://python.langchain.com/docs/integrations/llms/yandex/
 from langchain_openai import (
     ChatOpenAI,
 )  # ChatOpenAI provides better tool support than langchain_community's YandexGPT
-from langchain_core.prompts import PromptTemplate
 
 # Add current directory to Python path for local imports
 sys.path.insert(0, ".")
 
-from core.settings import settings
 from core.logging import setup_logger
+from core.settings import settings
 
 
 async def main():

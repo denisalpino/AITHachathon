@@ -1,7 +1,8 @@
 """
 Logging utilities for the application.
 
-Configures the logging settings and provides a logger instance using aiologger for asynchronous logging.
+Configures the logging settings and provides a logger instance using aiologger
+for asynchronous logging.
 """
 
 from __future__ import annotations
@@ -10,8 +11,8 @@ import logging
 import sys
 
 from aiologger import Logger
-from aiologger.handlers.streams import AsyncStreamHandler
 from aiologger.formatters.base import Formatter
+from aiologger.handlers.streams import AsyncStreamHandler
 
 
 async def setup_logger(name: str = "app_logger", level: str = "INFO") -> Logger:

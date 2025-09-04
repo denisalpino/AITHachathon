@@ -1,5 +1,5 @@
 """
-Core Module for Backend Application
+Core Module for Backend Application.
 
 This module provides the fundamental building blocks and utilities used throughout
 the backend application. It centralizes configuration management, logging setup,

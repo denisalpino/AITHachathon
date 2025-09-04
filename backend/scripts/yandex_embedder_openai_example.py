@@ -1,9 +1,10 @@
 """
-Yandex Embedder OpenAI Example
+Yandex Embedder OpenAI Example.
 
-This script demonstrates how to use Yandex's embedding API directly through the OpenAI-compatible interface
-to generate embeddings and perform vector search. It showcases the difference between document and query models,
-and implements a simple cosine similarity search.
+This script demonstrates how to use Yandex's embedding API directly through the
+OpenAI-compatible interface to generate embeddings and perform vector search.
+It showcases the difference between document and query models, and implements
+a simple cosine similarity search.
 
 The script performs the following:
 1. Generates embeddings for sample documents using the text-search-doc model
@@ -32,18 +33,19 @@ Technical Details:
 
 import asyncio
 import sys
+
 import numpy as np
 import openai
 
 # Add current directory to Python path for local imports
 sys.path.insert(0, ".")
 
-from core.settings import settings
 from core.logging import setup_logger
+from core.settings import settings
 
 
 def get_trimmed_text(text: str) -> str:
-    """
+    r"""
     Preprocess text by normalizing whitespace.
 
     This function removes extra whitespace, newlines, and tabs from the input text,
@@ -119,8 +121,11 @@ async def main():
     await logger.info(f"Generated embeddings for {len(documents)} documents")
 
     def vector_search(
-        query: str, doc_embeddings: np.ndarray, documents: list, top_k: int = 1
-    ):
+        query: str,
+        doc_embeddings: np.ndarray,
+        documents: list,
+        top_k: int = 1,
+    ) -> list[tuple[str, float]]:
         """
         Perform vector search using cosine similarity.
 
@@ -140,9 +145,7 @@ async def main():
         """
         # Phase 2: Generate query embedding using text-search-query model
         # This model is optimized for search queries and retrieval
-        query_model = (
-            f"emb://{settings.yandex_embedder.folder_id}/text-search-query/latest"
-        )
+        query_model = f"emb://{settings.yandex_embedder.folder_id}/text-search-query/latest"
         normalized_query = get_trimmed_text(query)
 
         # Generate query embedding

@@ -4,10 +4,8 @@ Application settings for the Calculator API application.
 Uses Pydantic's BaseSettings to manage configuration and environment variables.
 """
 
-from typing import Optional
-
-from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class QdrantSettings(BaseSettings):
@@ -75,8 +73,8 @@ class Mem0Settings(BaseSettings):
 
     history_db_path: str = "./mem0_history.db"
     version: str = "v1.1"
-    custom_fact_extraction_prompt: Optional[str] = None
-    custom_update_memory_prompt: Optional[str] = None
+    custom_fact_extraction_prompt: str | None = None
+    custom_update_memory_prompt: str | None = None
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -158,7 +156,7 @@ class YandexEmbedderSettings(BaseSettings):
 
 class LangfuseSettings(BaseSettings):
     """
-    Settings for LangFuse AI-tracing integration
+    Settings for LangFuse AI-tracing integration.
 
     Attributes:
         public_key (Optional[str]): Public key for LangFuse API.
@@ -167,10 +165,10 @@ class LangfuseSettings(BaseSettings):
         is_enabled (bool): Whether LangFuse integration is enabled. Defaults to False.
     """
 
-    public_key: Optional[str] = None
-    secret_key: Optional[str] = None
-    host: Optional[str] = "localhost"
-    port: Optional[int] = 3000
+    public_key: str | None = None
+    secret_key: str | None = None
+    host: str | None = "localhost"
+    port: int | None = 3000
     enabled: bool = False
 
     model_config = SettingsConfigDict(
@@ -181,7 +179,7 @@ class LangfuseSettings(BaseSettings):
     )
 
     @property
-    def base_url(self) -> Optional[str]:
+    def base_url(self) -> str | None:
         """Get the base URL for LangFuse API."""
         return f"http://{self.host}:{self.port}"
 
@@ -235,13 +233,17 @@ class Settings(BaseSettings):
     Main settings class that holds all application settings.
 
     Attributes:
-        yandex_gpt (YandexGPTSettings): Instance of YandexGPTSettings containing Yandex GPT API settings.
-        yandex_embedder (YandexEmbedderSettings): Instance of YandexEmbedderSettings containing Yandex Embedder API settings.
-        langfuse (LangfuseSettings): Instance of LangfuseSettings containing LangFuse API settings.
+        yandex_gpt (YandexGPTSettings): Instance of YandexGPTSettings containing
+            Yandex GPT API settings.
+        yandex_embedder (YandexEmbedderSettings): Instance of YandexEmbedderSettings
+            containing Yandex Embedder API settings.
+        langfuse (LangfuseSettings): Instance of LangfuseSettings containing
+            LangFuse API settings.
         qdrant (QdrantSettings): Instance of QdrantSettings containing Qdrant settings.
         neo4j (Neo4jSettings): Instance of Neo4jSettings containing Neo4j settings.
         mem0 (Mem0Settings): Instance of Mem0Settings containing Mem0 settings.
-        langgraph_checkpointer (LanggraphCheckpointerSettings): Instance of LanggraphCheckpointerSettings containing LangGraph Checkpointer settings.
+        langgraph_checkpointer (LanggraphCheckpointerSettings): Instance of
+            LanggraphCheckpointerSettings containing LangGraph Checkpointer settings.
     """
 
     yandex_gpt: YandexGPTSettings = YandexGPTSettings()

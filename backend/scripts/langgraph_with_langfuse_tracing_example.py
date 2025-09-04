@@ -1,5 +1,5 @@
 """
-LangGraph with LangFuse Tracing Example
+LangGraph with LangFuse Tracing Example.
 
 This script demonstrates how to integrate LangGraph agents with LangFuse for comprehensive
 tracing and monitoring of AI agent workflows. It showcases the complete setup for:
@@ -50,23 +50,24 @@ For more information:
 - ReAct Pattern: https://arxiv.org/abs/2210.03629
 """
 
-import sys
 import asyncio
+import sys
+
+from langchain_core.tools.structured import StructuredTool
+from langchain_openai import ChatOpenAI
+from langfuse._client.client import Langfuse
 
 # LangFuse integration for AI agent tracing and monitoring
 # Provides comprehensive observability for LangChain/LangGraph applications
 # See: https://langfuse.com/integrations/frameworks/langchain
 from langfuse.langchain import CallbackHandler
-from langchain_openai import ChatOpenAI
-from langchain_core.tools.structured import StructuredTool
 from langgraph.prebuilt import create_react_agent
-from langfuse._client.client import Langfuse
 
 # Add current directory to sys.path for local imports
 sys.path.insert(0, ".")
 
-from core.settings import settings
 from core.logging import setup_logger
+from core.settings import settings
 
 
 async def sum_two_integers(a: int, b: int) -> int:
@@ -85,8 +86,10 @@ async def sum_two_integers(a: int, b: int) -> int:
 
 async def main():
     """
-    Main asynchronous function to set up LangFuse tracing, initialize the LLM,
-    create a ReAct agent with tools, and stream events for a user query.
+    Main asynchronous function.
+
+    Sets up LangFuse tracing, initializes the LLM, creates a ReAct agent with tools,
+    and streams events for a user query.
     """
     # Initialize LangFuse client for tracing
     Langfuse(
