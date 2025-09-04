@@ -2,14 +2,13 @@ services:
   langfuse-clickhouse:
     image: clickhouse/clickhouse-server
     restart: unless-stopped
-    user: "101:101"
     environment:
       CLICKHOUSE_DB: default
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-clickhouse}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-clickhouse}
     volumes:
-      - langfuse_clickhouse_data:/var/lib/clickhouse
-      - langfuse_clickhouse_logs:/var/log/clickhouse-server
+      - ${CLICKHOUSE_DATA_VOLUME}:/var/lib/clickhouse
+      - ${CLICKHOUSE_LOGS_VOLUME}:/var/log/clickhouse-server
     ports:
       - "8123:8123"
       - "9000:9000"
@@ -32,9 +31,9 @@ services:
       - "9090:9000"
       - "9091:9001"
     volumes:
-      - langfuse_minio_data:/data
+      - ${LANGFUSE_S3_VOLUME}:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"] 
       interval: 1s
       timeout: 5s
       retries: 5
@@ -47,8 +46,10 @@ services:
       --requirepass ${REDIS_AUTH:-myredissecret}
     ports:
       - "6379:6379"
+    volumes:
+      - ${REDIS_VOLUME}:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
       interval: 3s
       timeout: 10s
       retries: 10
@@ -112,7 +113,7 @@ services:
       langfuse-clickhouse:
         condition: service_healthy
     ports:
-      - "3000:3000"
+      - "${LANGFUSE_PORT}:3000"
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${LANGFUSE_POSTGRES_DB}
       SALT: ${LANGFUSE_SALT}
@@ -155,14 +156,3 @@ services:
       LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_INIT_USER_EMAIL:-}
       LANGFUSE_INIT_USER_NAME: ${LANGFUSE_INIT_USER_NAME:-}
       LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_INIT_USER_PASSWORD:-}
-
-volumes:
-  langfuse_postgres_data:
-    driver: local
-  langfuse_clickhouse_data:
-    driver: local
-  langfuse_clickhouse_logs:
-    driver: local
-  langfuse_minio_data:
-    driver: local
-    
