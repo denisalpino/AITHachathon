@@ -1,23 +1,62 @@
 # Backend
 
-This folder contains the backend code for the project, which is built using ...
+This folder contains the backend code for the AI-powered application, which is built using Python with modern async frameworks and integrates multiple AI services including Yandex Cloud foundation models, vector databases, and graph databases.
 
 # Technology stack
 
-...
+- **Language**: Python 3.11+
+- **Package Management**: uv for fast, reliable dependency management
+- **AI Services**:
+  - YandexGPT for conversational AI and text generation
+  - Yandex Embedder for semantic search and embeddings (256 dimensions)
+  - LangChain/LangGraph for agent orchestration and tool integration
+- **Databases**:
+  - PostgreSQL for application data and LangGraph checkpointer
+  - Qdrant for vector storage and similarity search
+  - Neo4j for graph-based memory and relationships
+  - ClickHouse for analytics and tracing data
+- **Infrastructure**:
+  - Docker Compose for container orchestration
+  - MinIO for object storage
+  - Redis for caching and session management
+- **Monitoring & Tracing**:
+  - LangFuse for AI agent observability and tracing
+  - Structured logging with aiologger
+- **Development Tools**:
+  - ruff for linting and code formatting
+  - pytest for testing (when implemented)
 
 # Project structure
 
 ```plaintext
-.
-├── docker-compose.yaml # Docker Compose file for orchestrating backend services
-├── dockerfile # Dockerfile for building the backend service
-├── notebooks # Jupyter notebooks for data analysis or exploration
-├── pyproject.toml # Project configuration file
-├── README.md # Documentation for the backend service
-├── scripts # Utility scripts for various tasks
-├── uv.lock # Lock file for uv dependencies
-...
+backend/
+├── ai/                          # AI services and integrations
+│   └── embeddings/              # Custom embedding implementations
+│       ├── __init__.py         # Auto-registration with mem0
+│       ├── yandex.py           # YandexEmbedder implementation
+│       └── README.md           # Detailed embedding documentation
+├── core/                        # Core utilities and configuration
+│   ├── __init__.py             # Core module documentation
+│   ├── settings.py             # Pydantic-based configuration
+│   └── logging.py              # Async logging setup
+├── scripts/                     # Example scripts and utilities
+│   ├── yandex_embedder_openai_example.py    # Direct OpenAI API usage
+│   ├── yandex_gpt_langchain_example.py      # LangChain integration
+│   ├── yandex_embedder_mem0_example.py      # mem0 integration
+│   └── langgraph_with_checkpointer_example.py # Memory persistence
+├── volumes/                     # Docker volume mounts for data persistence
+│   ├── postgres/               # PostgreSQL data
+│   ├── qdrant/                 # Vector database storage
+│   ├── neo4j/                  # Graph database storage
+│   ├── minio/                  # Object storage
+│   └── clickhouse/             # Analytics database
+├── docker-compose.yaml         # Multi-service orchestration
+├── dockerfile                  # Backend service containerization
+├── pyproject.toml              # Python project configuration
+├── uv.lock                     # Dependency lock file
+├── .env.example               # Environment variables template
+├── README.md                   # This documentation
+└── notebooks/                  # Jupyter notebooks (if any)
 ```
 
 # Development Setup
@@ -42,11 +81,25 @@ uv sync --dev
 cp .env.example .env
 ```
 
-...
+5. **Set up your Yandex Cloud credentials** (see detailed instructions in `.env.example`):
+   ```bash
+   # Copy the example file
+   cp .env.example .env
 
+   # Edit the .env file with your Yandex Cloud credentials
+   # Follow the step-by-step guide in .env.example for obtaining API keys
+   ```
+
+6. **Start supporting services** (optional, for full functionality):
+   ```bash
+   # Start all services defined in docker-compose
+   docker-compose up -d
+
+   # Or start individual services as needed:
+   # docker-compose up -d postgres qdrant neo4j
+   ```
 
 ## How to use YandexGPT with LangChain
-
 Check out example [`scripts/yandex_gpt_langchain_example.py`](scripts/yandex_gpt_langchain_example.py) for a basic usage. For more info, refer to [LangChain YandexGPT docs](https://python.langchain.com/docs/integrations/llms/yandex/) and [Yandex Cloud foundation models docs](https://yandex.cloud/ru/docs/foundation-models/).
 
 ## How to use YandexGPT with LangGraph
@@ -111,7 +164,7 @@ The project includes a custom YandexEmbedder that integrates seamlessly with mem
 
 The YandexEmbedder automatically registers with mem0 when imported, so you can use it by simply configuring mem0 with the "openai" provider (it will be automatically replaced with the YandexEmbedder).
 
-## How to trace you agentic workflow using LangFuse
+## How to trace your agentic workflow using LangFuse
 
 Check out example [`backend/scripts/langgraph_with_langfuse_tracing_example.py`](backend/scripts/langgraph_with_langfuse_tracing_example.py) for basic tracing setup. Before starting this script make sure to set up LangFuse-related `.env` variables, start docker-compose for with langfuse services and obtain secret and public keys, then set them in the `.env` file. Here is step-by step guide:
 
