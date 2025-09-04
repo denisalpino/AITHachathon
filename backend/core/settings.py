@@ -236,9 +236,7 @@ class Settings(BaseSettings):
     qdrant: QdrantSettings = QdrantSettings()
     neo4j: Neo4jSettings = Neo4jSettings()
     mem0: Mem0Settings = Mem0Settings()
-    langgraph_checkpointer: LanggraphCheckpointerSettings = (
-        LanggraphCheckpointerSettings()
-    )
+    langgraph_checkpointer: LanggraphCheckpointerSettings = LanggraphCheckpointerSettings()
 
 
 # Singleton instance of Settings
