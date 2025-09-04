@@ -97,7 +97,7 @@ async def main():
                 "api_key": settings.yandex_embedder.api_key,
                 "openai_base_url": settings.yandex_embedder.base_url,
                 "model": settings.yandex_embedder.model_name,
-                "embedding_dims": 256,  # Must match vector store dimensions
+                "embedding_dims": settings.yandex_embedder.embedding_dims,  # Must match vector store dimensions
             },
         },
         # Graph Store Configuration (Optional)

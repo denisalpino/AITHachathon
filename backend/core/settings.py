@@ -126,6 +126,7 @@ class YandexEmbedderSettings(BaseSettings):
     base_url: str
     folder_id: str
     model: str
+    embedding_dims: int = 256  # Yandex Embedder uses 256 dimensions
 
     model_config = SettingsConfigDict(
         env_file=".env",
