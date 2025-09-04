@@ -53,6 +53,36 @@ Check out example [`scripts/yandex_gpt_langchain_example.py`](scripts/yandex_gpt
 
 Check out example [`backend/scripts/langgraph_with_langfuse_tracing_example.py`](backend/scripts/langgraph_with_langfuse_tracing_example.py) for a basic usage. For more info, refer to [LangGraph docs](https://langchain-ai.github.io/langgraph/tutorials/introduction/) and [Yandex Cloud's AI agent guide](https://yandex.cloud/ru/docs/foundation-models/tutorials/create-ai-agent-function). It worth to mention that due to lack of tools support in langchain_community's YandexGPT wrappers, we are using ChatOpenAI wrapper over YandexGPT openai-like api.
 
+## How to use LangGraph Memory with PostgreSQL Checkpointer
+
+LangGraph supports memory persistence through checkpointers, allowing agents to maintain conversation history and state across interactions. This project uses PostgreSQL as the backend for LangGraph's checkpointer, enabling reliable memory storage.
+
+### Key Features
+- ✅ **Persistent Memory**: Conversations and agent state are stored in PostgreSQL
+- ✅ **Shared PostgreSQL Container**: The setup uses a single PostgreSQL container that hosts multiple databases, including the LangGraph checkpointer database and others for services like LangFuse
+- ✅ **Thread-based Memory**: Each conversation thread maintains its own memory context
+- ✅ **Async Support**: Uses async PostgreSQL connections for optimal performance
+
+### Quick Start
+
+1. **Set up PostgreSQL environment variables** in your `.env` file:
+   ```bash
+   POSTGRES_USER=postgres
+   POSTGRES_PASSWORD=your_password
+   LANGGRAPH_CHECKPOINTER_POSTGRES_DB=langgraph_checkpointer
+   POSTGRES_HOST=localhost
+   POSTGRES_PORT=5433
+   ```
+
+2. **Run the example script** to see memory in action:
+   ```bash
+   uv run python scripts/langgraph_with_checkpointer_example.py
+   ```
+
+3. **For detailed implementation**, see [`scripts/langgraph_with_checkpointer_example.py`](scripts/langgraph_with_checkpointer_example.py).
+
+The example demonstrates how the agent remembers previous interactions within the same thread, showcasing the memory persistence capabilities.
+
 ## How to use Yandex Embeddings with mem0
 
 The project includes a custom YandexEmbedder that integrates seamlessly with mem0's memory management system, resolving the "Base64 encoding format is not supported" error that occurs when using standard OpenAI embedders with Yandex's API.

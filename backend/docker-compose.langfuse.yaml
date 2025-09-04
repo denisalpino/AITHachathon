@@ -1,21 +1,4 @@
 services:
-  langfuse-postgres:
-    image: postgres:${POSTGRES_VERSION:-17}
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${LANGFUSE_POSTGRES_USER}"]
-      interval: 3s
-      timeout: 3s
-      retries: 10
-    environment:
-      POSTGRES_USER: ${LANGFUSE_POSTGRES_USER}
-      POSTGRES_PASSWORD: ${LANGFUSE_POSTGRES_PASSWORD}
-      POSTGRES_DB: ${LANGFUSE_POSTGRES_DB}
-    ports:
-      - "5433:5432"
-    volumes:
-      - langfuse_postgres_data:/var/lib/postgresql/data
-
   langfuse-clickhouse:
     image: clickhouse/clickhouse-server
     restart: unless-stopped
@@ -74,7 +57,7 @@ services:
     image: langfuse/langfuse-worker
     restart: unless-stopped
     depends_on:
-      langfuse-postgres:
+      postgres:
         condition: service_healthy
       langfuse-minio:
         condition: service_healthy
@@ -85,7 +68,7 @@ services:
     ports:
       - "3030:3030"
     environment:
-      DATABASE_URL: postgresql://${LANGFUSE_POSTGRES_USER}:${LANGFUSE_POSTGRES_PASSWORD}@langfuse-postgres:5432/${LANGFUSE_POSTGRES_DB}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${LANGFUSE_POSTGRES_DB}
       SALT: ${LANGFUSE_SALT}
       ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY}
       TELEMETRY_ENABLED: ${TELEMETRY_ENABLED:-true}
@@ -120,7 +103,7 @@ services:
     image: langfuse/langfuse
     restart: unless-stopped
     depends_on:
-      langfuse-postgres:
+      postgres:
         condition: service_healthy
       langfuse-minio:
         condition: service_healthy
@@ -131,7 +114,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      DATABASE_URL: postgresql://${LANGFUSE_POSTGRES_USER}:${LANGFUSE_POSTGRES_PASSWORD}@langfuse-postgres:5432/${LANGFUSE_POSTGRES_DB}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${LANGFUSE_POSTGRES_DB}
       SALT: ${LANGFUSE_SALT}
       ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY}
       TELEMETRY_ENABLED: ${TELEMETRY_ENABLED:-true}
