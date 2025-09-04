@@ -74,7 +74,10 @@ async def main():
     # This uses a single PostgreSQL container that hosts multiple databases,
     # including the LangGraph checkpointer database and others for services like LangFuse
     connection_kwargs = {"autocommit": True}
-    async with AsyncConnectionPool(conninfo=settings.langgraph_checkpointer.postgres_connection_string, kwargs=connection_kwargs) as pool:
+    async with AsyncConnectionPool(
+        conninfo=settings.langgraph_checkpointer.postgres_connection_string,
+        kwargs=connection_kwargs,
+    ) as pool:
         checkpointer = AsyncPostgresSaver(pool)
         # Create the ReAct agent graph with memory persistence
         graph = create_react_agent(

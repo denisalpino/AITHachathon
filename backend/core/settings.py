@@ -189,7 +189,9 @@ class LanggraphCheckpointerSettings(BaseSettings):
         postgres_port (int): PostgreSQL port number.
     """
 
-    postgres_db: str = Field(alias="LANGGRAPH_CHECKPOINTER_POSTGRES_DB", default="langgraph_checkpointer")
+    postgres_db: str = Field(
+        alias="LANGGRAPH_CHECKPOINTER_POSTGRES_DB", default="langgraph_checkpointer"
+    )
     postgres_user: str = Field(alias="POSTGRES_USER", default="postgres")
     postgres_password: str = Field(alias="POSTGRES_PASSWORD", default="password")
     postgres_host: str = Field(alias="POSTGRES_HOST", default="localhost")
@@ -234,7 +236,9 @@ class Settings(BaseSettings):
     qdrant: QdrantSettings = QdrantSettings()
     neo4j: Neo4jSettings = Neo4jSettings()
     mem0: Mem0Settings = Mem0Settings()
-    langgraph_checkpointer: LanggraphCheckpointerSettings = LanggraphCheckpointerSettings()
+    langgraph_checkpointer: LanggraphCheckpointerSettings = (
+        LanggraphCheckpointerSettings()
+    )
 
 
 # Singleton instance of Settings
