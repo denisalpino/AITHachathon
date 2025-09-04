@@ -92,13 +92,15 @@ class YandexGPTSettings(BaseSettings):
     Attributes:
         api_key (str): API key for Yandex GPT.
         folder_id (str): Folder ID for Yandex GPT.
-        model_name (str): Model name for Yandex GPT.
+        model (str): Model name for Yandex GPT.
+        model_version (str): Model version for Yandex GPT.
     """
 
     api_key: str
     base_url: str
     folder_id: str
-    model: str
+    model: str = Field(alias="YANDEX_GPT_MODEL_NAME")
+    model_version: str = Field(alias="YANDEX_GPT_MODEL_VERSION", default="latest")
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -136,9 +138,9 @@ class YandexEmbedderSettings(BaseSettings):
     api_key: str
     base_url: str
     folder_id: str
-    doc_model: str = "text-search-doc"
-    query_model: str = "text-search-query"
-    model_version: str = "latest"
+    doc_model: str = Field(alias="YANDEX_EMBEDDER_DOC_MODEL_NAME", default="text-search-doc")
+    query_model: str = Field(alias="YANDEX_EMBEDDER_QUERY_MODEL_NAME", default="text-search-query")
+    model_version: str = Field(alias="YANDEX_EMBEDDER_DOC_MODEL_NAME_VERSION", default="latest")
     embedding_dims: int = 256  # Yandex Embedder uses 256 dimensions
 
     model_config = SettingsConfigDict(

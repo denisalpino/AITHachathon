@@ -98,7 +98,7 @@ async def main():
     # Phase 1: Generate document embeddings using text-search-doc model
     # This model is optimized for document indexing and storage
     await logger.info("Generating document embeddings...")
-    doc_model = f"emb://{settings.yandex_embedder.folder_id}/text-search-doc/latest"
+    doc_model = settings.yandex_embedder.doc_model_name
     doc_embeddings = []
 
     for doc in documents:
@@ -145,7 +145,7 @@ async def main():
         """
         # Phase 2: Generate query embedding using text-search-query model
         # This model is optimized for search queries and retrieval
-        query_model = f"emb://{settings.yandex_embedder.folder_id}/text-search-query/latest"
+        query_model = settings.yandex_embedder.query_model_name
         normalized_query = get_trimmed_text(query)
 
         # Generate query embedding
