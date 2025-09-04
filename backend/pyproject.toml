@@ -6,14 +6,19 @@ requires-python = ">=3.12"
 dependencies = [
     "aiologger>=0.7.0",
     "langchain>=0.3.27",
+    "langchain-neo4j>=0.5.0",
     "langchain-openai>=0.3.32",
     "langfuse>=3.3.4",
     "langgraph>=0.6.6",
+    "mem0ai>=0.1.116",
     "pydantic-settings>=2.10.1",
+    "rank-bm25>=0.2.2",
     "yandexcloud>=0.358.0",
 ]
 
 [dependency-groups]
 dev = [
+    "numpy>=2.3.2",
+    "openai>=1.104.2",
     "ruff>=0.12.11",
 ]

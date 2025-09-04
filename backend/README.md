@@ -53,6 +53,34 @@ Check out example [`scripts/yandex_gpt_langchain_example.py`](scripts/yandex_gpt
 
 Check out example [`backend/scripts/langgraph_with_langfuse_tracing_example.py`](backend/scripts/langgraph_with_langfuse_tracing_example.py) for a basic usage. For more info, refer to [LangGraph docs](https://langchain-ai.github.io/langgraph/tutorials/introduction/) and [Yandex Cloud's AI agent guide](https://yandex.cloud/ru/docs/foundation-models/tutorials/create-ai-agent-function). It worth to mention that due to lack of tools support in langchain_community's YandexGPT wrappers, we are using ChatOpenAI wrapper over YandexGPT openai-like api.
 
+## How to use Yandex Embeddings with mem0
+
+The project includes a custom YandexEmbedder that integrates seamlessly with mem0's memory management system, resolving the "Base64 encoding format is not supported" error that occurs when using standard OpenAI embedders with Yandex's API.
+
+### Key Features
+- ✅ **Fixed Base64 encoding error** by explicitly setting `encoding_format="float"`
+- ✅ **Memory-action aware embeddings** (different models for add/search operations)
+- ✅ **Seamless mem0 integration** without modifying the original source code
+- ✅ **Proper Yandex API integration** with correct model naming and configuration
+
+### Quick Start
+
+1. **Set up environment variables** in your `.env` file:
+   ```bash
+   YANDEX_EMBEDDER_API_KEY=your_yandex_api_key
+   YANDEX_EMBEDDER_BASE_URL=https://your.yandex.endpoint.url
+   YANDEX_EMBEDDER_FOLDER_ID=your_yandex_folder_id
+   ```
+
+2. **Check out the example script** for basic usage:
+   ```bash
+   uv run python scripts/yandex_embedder_mem0_example.py
+   ```
+
+3. **For detailed documentation and advanced usage**, see [`ai/embeddings/README.md`](ai/embeddings/README.md).
+
+The YandexEmbedder automatically registers with mem0 when imported, so you can use it by simply configuring mem0 with the "openai" provider (it will be automatically replaced with the YandexEmbedder).
+
 ## How to trace you agentic workflow using LangFuse
 
 Check out example [`backend/scripts/langgraph_with_langfuse_tracing_example.py`](backend/scripts/langgraph_with_langfuse_tracing_example.py) for basic tracing setup. Before starting this script make sure to set up LangFuse-related `.env` variables, start docker-compose for with langfuse services and obtain secret and public keys, then set them in the `.env` file. Here is step-by step guide:
