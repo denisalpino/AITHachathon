@@ -279,10 +279,6 @@ print(f"Skills to develop: {list(gaps)}")
 7. Push to the branch: `git push origin feature/your-feature`
 8. Submit a pull request
 
-## 📄 License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
 ## 🙏 Acknowledgments
 
 - **Yandex Cloud** for AI foundation models and embeddings
@@ -290,13 +286,6 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 - **mem0** for memory management system
 - **LangGraph** for agent workflow orchestration
 - **LangFuse** for AI observability platform
-
-## 📞 Support
-
-For questions, issues, or contributions:
-- Create an issue in the GitHub repository
-- Check the documentation in [backend/README.md](backend/README.md)
-- Review example scripts in [backend/scripts/](backend/scripts/)
 
 ---
 
