@@ -47,7 +47,7 @@ async def main():
     Langfuse(
         public_key=settings.langfuse.public_key,
         secret_key=settings.langfuse.secret_key,
-        host=settings.langfuse.host,
+        host=settings.langfuse.base_url,
         tracing_enabled=settings.langfuse.enabled,
     )
     # Set up LangFuse CallbackHandler for LangChain tracing

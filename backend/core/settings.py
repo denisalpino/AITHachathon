@@ -36,14 +36,17 @@ class Neo4jSettings(BaseSettings):
     Settings for Neo4j graph store.
 
     Attributes:
-        url (str): URL for Neo4j.
         username (str): Username for Neo4j.
         password (str): Password for Neo4j.
+        host (str): Host for Neo4j.
+        port (int): Port for Neo4j.
     """
 
-    url: str
     username: str = "neo4j"
     password: str
+    host: str = "localhost"
+    http_port: int = 7474
+    bolt_port: int = 7687
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -52,6 +55,11 @@ class Neo4jSettings(BaseSettings):
         env_prefix="NEO4J_",
         extra="ignore",
     )
+
+    @property
+    def url(self) -> str:
+        """Get the Neo4j connection URL."""
+        return f"neo4j://{self.host}:{self.bolt_port}"
 
 
 class Mem0Settings(BaseSettings):
@@ -161,7 +169,8 @@ class LangfuseSettings(BaseSettings):
 
     public_key: Optional[str] = None
     secret_key: Optional[str] = None
-    host: Optional[str] = "http://localhost:3000"
+    host: Optional[str] = "localhost"
+    port: Optional[int] = 3000
     enabled: bool = False
 
     model_config = SettingsConfigDict(
@@ -170,6 +179,11 @@ class LangfuseSettings(BaseSettings):
         env_prefix="LANGFUSE_",
         env_ignore_empty=True,
     )
+
+    @property
+    def base_url(self) -> Optional[str]:
+        """Get the base URL for LangFuse API."""
+        return f"http://{self.host}:{self.port}"
 
 
 class LanggraphCheckpointerSettings(BaseSettings):

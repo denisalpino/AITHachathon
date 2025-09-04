@@ -112,7 +112,7 @@ services:
       langfuse-clickhouse:
         condition: service_healthy
     ports:
-      - "3000:3000"
+      - "${LANGFUSE_PORT}:3000"
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${LANGFUSE_POSTGRES_DB}
       SALT: ${LANGFUSE_SALT}
