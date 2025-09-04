@@ -174,10 +174,19 @@ class LangfuseSettings(BaseSettings):
 
 class LanggraphCheckpointerSettings(BaseSettings):
     """
-    Settings for LangGraph Checkpointer integration.
+    Settings for LangGraph Checkpointer integration with PostgreSQL.
+
+    This configuration enables LangGraph's memory persistence by storing conversation
+    state and history in a PostgreSQL database. The setup uses a single PostgreSQL
+    container that hosts multiple databases, including this one for LangGraph
+    checkpointer and others for related services.
 
     Attributes:
         postgres_db (str): Postgres database name for LangGraph Checkpointer.
+        postgres_user (str): PostgreSQL username.
+        postgres_password (str): PostgreSQL password.
+        postgres_host (str): PostgreSQL host address.
+        postgres_port (int): PostgreSQL port number.
     """
 
     postgres_db: str = Field(alias="LANGGRAPH_CHECKPOINTER_POSTGRES_DB", default="langgraph_checkpointer")
@@ -195,7 +204,13 @@ class LanggraphCheckpointerSettings(BaseSettings):
 
     @property
     def postgres_connection_string(self) -> str:
-        """Get the Postgres connection string for LangGraph Checkpointer."""
+        """
+        Get the PostgreSQL connection string for LangGraph Checkpointer.
+
+        Returns:
+            str: The connection string in the format postgresql://user:password@host:port/database
+                 This connects to the shared PostgreSQL container hosting multiple databases.
+        """
         return f"postgresql://{self.postgres_user}:{self.postgres_password}@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
 
 

@@ -35,7 +35,13 @@ async def sum_two_integers(a: int, b: int) -> int:
 async def main():
     """
     Main asynchronous function to set up LangFuse tracing, initialize the LLM,
-    create a ReAct agent with tools, and stream events for a user query.
+    create a ReAct agent with tools, configure LangGraph checkpointer for memory persistence,
+    and stream events for user queries.
+
+    This example demonstrates LangGraph's memory capabilities using PostgreSQL as the
+    checkpointer backend. The setup uses a single PostgreSQL container that hosts
+    multiple databases, including one for LangGraph checkpointer and others for
+    related services like LangFuse.
     """
     # Initialize LangFuse client for tracing
     Langfuse(
@@ -64,17 +70,20 @@ async def main():
         )
     ]
 
+    # Set up LangGraph checkpointer for memory persistence using PostgreSQL
+    # This uses a single PostgreSQL container that hosts multiple databases,
+    # including the LangGraph checkpointer database and others for services like LangFuse
     connection_kwargs = {"autocommit": True}
     async with AsyncConnectionPool(conninfo=settings.langgraph_checkpointer.postgres_connection_string, kwargs=connection_kwargs) as pool:
         checkpointer = AsyncPostgresSaver(pool)
-        # Create the ReAct agent graph
+        # Create the ReAct agent graph with memory persistence
         graph = create_react_agent(
             model=llm,
             tools=tools,
             checkpointer=checkpointer,
         )
 
-        # Stream events from the agent for the user query
+        # First interaction: Ask a simple math question to demonstrate tool usage
         async for event in graph.astream(
             {"messages": [{"role": "user", "content": "What's 10+2?"}]},
             {"configurable": {"thread_id": "0"}, "callbacks": [langfuse_handler]},
@@ -83,7 +92,8 @@ async def main():
             # Log each event
             await logger.info(f"Event: {event}")
 
-        # Stream events from the agent for the user query
+        # Second interaction: Ask about previous query to demonstrate memory retention
+        # The agent should remember the previous question and answer due to checkpointer
         async for event in graph.astream(
             {"messages": [{"role": "user", "content": "What I asked before?"}]},
             {"configurable": {"thread_id": "0"}, "callbacks": [langfuse_handler]},
