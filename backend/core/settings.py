@@ -92,13 +92,15 @@ class YandexGPTSettings(BaseSettings):
     Attributes:
         api_key (str): API key for Yandex GPT.
         folder_id (str): Folder ID for Yandex GPT.
-        model_name (str): Model name for Yandex GPT.
+        model (str): Model name for Yandex GPT.
+        model_version (str): Model version for Yandex GPT.
     """
 
     api_key: str
     base_url: str
     folder_id: str
-    model: str
+    model: str = Field(alias="YANDEX_GPT_MODEL_NAME")
+    model_version: str = Field(alias="YANDEX_GPT_MODEL_VERSION", default="latest")
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -125,15 +127,23 @@ class YandexEmbedderSettings(BaseSettings):
 
     Attributes:
         api_key (str): API key for Yandex Embedder.
+        base_url (str): Base URL for Yandex Embedder API.
         folder_id (str): Folder ID for Yandex Embedder.
-        model_name (str): Model name for Yandex Embedder.
+        doc_model (str): Model name for document embeddings.
+        query_model (str): Model name for query embeddings.
+        doc_model_version (str): Model version for document embeddings (default: "latest").
+        query_model_version (str): Model version for query embeddings (default: "latest").
+        embedding_dims (int): Embedding dimensions (256 for Yandex).
     """
 
     api_key: str
     base_url: str
     folder_id: str
-    model: str
-    embedding_dims: int = 256  # Yandex Embedder uses 256 dimensions
+    doc_model: str = Field(alias="DOC_MODEL", default="text-search-doc")
+    query_model: str = Field(alias="QUERY_MODEL", default="text-search-query")
+    doc_model_version: str = Field(alias="DOC_MODEL_VERSION", default="latest")
+    query_model_version: str = Field(alias="QUERY_MODEL_VERSION", default="latest")
+    embedding_dims: int = Field(alias="EMBEDDING_DIMS", default=256)
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -142,16 +152,6 @@ class YandexEmbedderSettings(BaseSettings):
         env_prefix="YANDEX_EMBEDDER_",
         extra="ignore",
     )
-
-    @property
-    def model_name(self) -> str:
-        """
-        Get the model name for Yandex Embedder in format of emb://{folder_id}/{model}.
-
-        Returns:
-            str: The model name for Yandex Embedder.
-        """
-        return f"emb://{self.folder_id}/{self.model}"
 
 
 class LangfuseSettings(BaseSettings):

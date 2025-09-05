@@ -1,21 +1,20 @@
 """
-Yandex Embedder OpenAI Example.
+Yandex Embedder Example.
 
-This script demonstrates how to use Yandex's embedding API directly through the
-OpenAI-compatible interface to generate embeddings and perform vector search.
-It showcases the difference between document and query models, and implements
-a simple cosine similarity search.
+This script demonstrates how to use the YandexEmbedder class to generate embeddings
+and perform vector search. It showcases the difference between document and query
+models, and implements a simple cosine similarity search.
 
 The script performs the following:
-1. Generates embeddings for sample documents using the text-search-doc model
-2. Generates a query embedding using the text-search-query model
+1. Generates embeddings for sample documents using the document model
+2. Generates a query embedding using the query model
 3. Performs vector search using cosine similarity to find the most relevant documents
-4. Demonstrates proper text preprocessing and API usage
+4. Demonstrates proper usage of the YandexEmbedder class
 
 Prerequisites:
 - Yandex Cloud account with foundation models access
 - Environment variables configured in settings
-- Required Python packages: openai, numpy, asyncio
+- Required Python packages: numpy, asyncio
 
 Usage:
     cd backend
@@ -28,20 +27,19 @@ Expected output:
 Technical Details:
 - Uses 256-dimensional embeddings (Yandex standard)
 - Implements memory-action aware model selection (doc vs query models)
-- Demonstrates proper encoding_format="float" usage to avoid Base64 errors
+- Uses YandexEmbedder class for proper abstraction and error handling
 """
 
 import asyncio
 import sys
 
 import numpy as np
-import openai
 
 # Add current directory to Python path for local imports
 sys.path.insert(0, ".")
 
+from ai.embeddings.yandex import YandexEmbedder
 from core.logging import setup_logger
-from core.settings import settings
 
 
 def get_trimmed_text(text: str) -> str:
@@ -66,10 +64,10 @@ def get_trimmed_text(text: str) -> str:
 
 async def main():
     """
-    Main demonstration function for Yandex Embedder with OpenAI interface.
+    Main demonstration function for YandexEmbedder class.
 
     This function showcases:
-    1. Direct API usage with Yandex's OpenAI-compatible endpoint
+    1. Usage of YandexEmbedder class for embedding generation
     2. Memory-action aware model selection (document vs query models)
     3. Vector search implementation using cosine similarity
     4. Proper error handling and logging
@@ -80,12 +78,8 @@ async def main():
     # Initialize structured logging
     logger = await setup_logger(__name__)
 
-    # Initialize OpenAI client configured for Yandex API
-    # Note: Using OpenAI client with Yandex endpoint for compatibility
-    client = openai.OpenAI(
-        api_key=settings.yandex_embedder.api_key,
-        base_url=settings.yandex_embedder.base_url,
-    )
+    # Initialize YandexEmbedder
+    embedder = YandexEmbedder()
 
     # Sample documents for embedding and search demonstration
     documents = [
@@ -95,25 +89,14 @@ async def main():
         "Machine learning is fascinating.",
     ]
 
-    # Phase 1: Generate document embeddings using text-search-doc model
-    # This model is optimized for document indexing and storage
+    # Phase 1: Generate document embeddings using YandexEmbedder
+    # This uses the document model optimized for indexing and storage
     await logger.info("Generating document embeddings...")
-    doc_model = f"emb://{settings.yandex_embedder.folder_id}/text-search-doc/latest"
     doc_embeddings = []
 
     for doc in documents:
-        # Preprocess text to ensure consistent formatting
-        normalized_text = get_trimmed_text(doc)
-
-        # Generate embedding with explicit float encoding (required for Yandex)
-        response = client.embeddings.create(
-            input=normalized_text,
-            model=doc_model,
-            encoding_format="float",  # Critical: prevents Base64 encoding errors
-        )
-
-        # Extract the embedding vector (256 dimensions for Yandex)
-        embedding = response.data[0].embedding
+        # Generate embedding using YandexEmbedder (handles text normalization internally)
+        embedding = embedder.embed(doc, memory_action="add")
         doc_embeddings.append(embedding)
 
     # Convert to numpy array for efficient vector operations
@@ -130,7 +113,7 @@ async def main():
         Perform vector search using cosine similarity.
 
         This function demonstrates how to:
-        1. Generate query embeddings using the appropriate model
+        1. Generate query embeddings using YandexEmbedder
         2. Calculate cosine similarities between query and document embeddings
         3. Return the most relevant documents
 
@@ -143,18 +126,10 @@ async def main():
         Returns:
             list: List of tuples (document_text, cosine_distance) for top_k results
         """
-        # Phase 2: Generate query embedding using text-search-query model
-        # This model is optimized for search queries and retrieval
-        query_model = f"emb://{settings.yandex_embedder.folder_id}/text-search-query/latest"
-        normalized_query = get_trimmed_text(query)
-
-        # Generate query embedding
-        response = client.embeddings.create(
-            input=normalized_query,
-            model=query_model,
-            encoding_format="float",
-        )
-        query_embedding = np.array(response.data[0].embedding)
+        # Phase 2: Generate query embedding using YandexEmbedder
+        # This uses the query model optimized for search and retrieval
+        query_embedding = embedder.embed(query, memory_action="search")
+        query_embedding = np.array(query_embedding)
 
         # Phase 3: Calculate cosine similarities
         # Cosine similarity measures the angle between vectors
