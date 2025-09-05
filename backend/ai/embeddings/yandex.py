@@ -93,7 +93,7 @@ class YandexEmbedderConfig(BaseEmbedderConfig):
         query_model: str | None = "text-search-query",
         doc_model_version: str | None = "latest",
         query_model_version: str | None = "latest",
-        **kwargs,
+        **kwargs: object,
     ):
         """
         Initialize YandexEmbedder configuration.
@@ -322,7 +322,7 @@ class YandexEmbedder(EmbeddingBase):
             return f"emb://{self.config.folder_id}/{self.config.doc_model}/{self.config.doc_model_version}"
 
     def _get_trimmed_text(self, text: str) -> str:
-        """
+        r"""
         Normalize and clean text for embedding processing.
 
         This method prepares raw text for embedding by performing comprehensive
