@@ -2,6 +2,15 @@
 
 An intelligent career development platform that helps users design their professional trajectory by analyzing market demands and providing personalized growth recommendations.
 
+## 📜 Table of Contents
+
+- [Architecture](#-architecture)
+- [Project Structure](#-project-structure)
+- [Development](#-development)
+- [Development Setup](#-development-setup)
+- [Contributing](#-contributing)
+- [Acknowledgments](#-acknowledgments)
+
 ## 🏗️ Architecture
 
 ```
@@ -31,25 +40,14 @@ An intelligent career development platform that helps users design their profess
 
 ```
 AITHachathon/
-├── backend/                    # Python backend application (IMPLEMENTED)
-│   ├── ai/                     # AI services and integrations
-│   ├── core/                   # Core utilities and configuration
-│   ├── scripts/                # Example scripts and utilities
-│   ├── volumes/                # Docker volume mounts
-│   ├── docker-compose.yaml     # Backend services orchestration
-│   ├── pyproject.toml          # Python dependencies
-│   └── README.md              # Backend documentation
-├── frontend/                   # Frontend application (PLANNED - Not Implemented)
-│   ├── docker-compose.yaml     # Frontend service configuration (commented out)
-│   ├── dockerfile             # Frontend container build (placeholder)
-│   ├── .env.example           # Environment template (placeholder)
-│   └── README.md              # Frontend planning documentation
-├── docker-compose.yaml         # Main orchestration file (includes backend only)
+├── backend/                   # Python backend application (IMPLEMENTED)
+├── frontend/                  # Frontend application (PLANNED - Not Implemented)
+├── docker-compose.yaml        # Main orchestration file (includes backend only)
 ├── .gitignore                 # Git ignore rules
 └── README.md                  # This file
 ```
 
-## 🚀 Quick Start
+## 🚀 Development
 
 ### Prerequisites
 
@@ -61,7 +59,7 @@ AITHachathon/
 
 1. **Clone the repository:**
 ```bash
-git clone <repository-url>
+git clone https://github.com/denisalpino/AITHachathon
 cd AITHachathon
 ```
 
@@ -69,19 +67,19 @@ cd AITHachathon
 ```bash
 # Backend configuration
 cp backend/.env.example backend/.env
-# Edit backend/.env with your credentials
+# Edit backend/.env with your settings
 
 # Frontend configuration
 cp frontend/.env.example frontend/.env
 # Edit frontend/.env with your settings
 ```
 
-- Refer to the `.env.example` files in both `backend` and `frontend` directories for variable descriptions.
+- Refer to the [`backend/.env.example`](backend/.env.example) and [`frontend/.env.example`](frontend/.env.example) files for variable descriptions.
 - Refer to [Backend Documentation](backend/README.md) and [Frontend Documentation](frontend/README.md) for detailed configuration instructions.
 
 3. **Start all services:**
 ```bash
-docker-compose up --build
+docker compose up --build -d
 ```
 
 <!-- 4. **Access the services:** -->
