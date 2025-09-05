@@ -27,7 +27,6 @@ Expected output:
 """
 
 import asyncio
-import os
 import sys
 
 # Add current directory to Python path for local imports

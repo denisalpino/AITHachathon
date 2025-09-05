@@ -40,7 +40,6 @@ sys.path.insert(0, ".")
 
 from ai.embeddings.yandex import YandexEmbedder
 from core.logging import setup_logger
-from core.settings import settings
 
 
 def get_trimmed_text(text: str) -> str:

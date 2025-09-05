@@ -51,15 +51,13 @@ Note:
     Manual configuration is not supported - all settings are loaded from environment.
 """
 
-from typing import Literal, Optional
-import asyncio
-
-from openai import OpenAI
+from typing import Literal
 
 from mem0.configs.embeddings.base import BaseEmbedderConfig
 from mem0.embeddings.base import EmbeddingBase
+from openai import OpenAI
+
 from core.settings import settings
-from core.logging import setup_logger
 
 
 class YandexEmbedderConfig(BaseEmbedderConfig):
@@ -86,15 +84,15 @@ class YandexEmbedderConfig(BaseEmbedderConfig):
 
     def __init__(
         self,
-        model: Optional[str] = None,
-        api_key: Optional[str] = None,
-        embedding_dims: Optional[int] = None,
-        folder_id: Optional[str] = None,
-        base_url: Optional[str] = None,
-        doc_model: Optional[str] = "text-search-doc",
-        query_model: Optional[str] = "text-search-query",
-        doc_model_version: Optional[str] = "latest",
-        query_model_version: Optional[str] = "latest",
+        model: str | None = None,
+        api_key: str | None = None,
+        embedding_dims: int | None = None,
+        folder_id: str | None = None,
+        base_url: str | None = None,
+        doc_model: str | None = "text-search-doc",
+        query_model: str | None = "text-search-query",
+        doc_model_version: str | None = "latest",
+        query_model_version: str | None = "latest",
         **kwargs,
     ):
         """
@@ -150,7 +148,7 @@ class YandexEmbedderConfig(BaseEmbedderConfig):
                 api_key="your-api-key",
                 folder_id="your-folder-id",
                 base_url="https://llm.api.cloud.yandex.net/v1",
-                embedding_dims=256  # Required
+                embedding_dims=256,  # Required
             )
             ```
         """

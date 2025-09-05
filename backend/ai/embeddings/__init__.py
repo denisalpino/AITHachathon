@@ -27,7 +27,7 @@ Example:
     config = {
         "embedder": {
             "provider": "openai",  # Automatically replaced with YandexEmbedder
-            "config": {}  # Configuration loaded from environment
+            "config": {},  # Configuration loaded from environment
         }
     }
     memory = Memory.from_config(config)

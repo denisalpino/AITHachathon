@@ -154,7 +154,6 @@ class YandexEmbedderSettings(BaseSettings):
     )
 
 
-
 class LangfuseSettings(BaseSettings):
     """
     Settings for LangFuse AI-tracing integration.
