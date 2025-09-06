@@ -1,0 +1,130 @@
+"""
+Main FastAPI application module.
+
+This module sets up the FastAPI application with lifespan management,
+logging, and API endpoints.
+"""
+
+import sys
+from contextlib import asynccontextmanager
+from typing import AsyncGenerator
+
+from fastapi import FastAPI
+from langchain_core.tools.structured import StructuredTool
+from langchain_openai import ChatOpenAI
+from langgraph.checkpoint.postgres.aio import AsyncConnectionPool, AsyncPostgresSaver
+from langgraph.prebuilt import create_react_agent
+from langfuse._client.client import Langfuse
+from langfuse.langchain import CallbackHandler
+
+# Add parent directory to sys.path for local imports
+sys.path.insert(0, "..")
+
+from core.logging import setup_logger
+from core.settings import settings
+
+
+# TODO: Move all agent-related code to a separate module
+async def sum_two_integers(a: int, b: int) -> int:
+    """Sum up two integers and return the result."""
+    return a + b
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    """
+    Lifespan context manager for FastAPI application.
+
+    Handles startup and shutdown events.
+    """
+    global logger
+    global settings
+
+    # Setup logging
+    logger = await setup_logger(__name__)
+    app.state.logger = logger
+
+    # Startup
+    await app.state.logger.info("Starting up application...")
+
+    # Initialize LangFuse for tracing and monitoring
+    await app.state.logger.info("Initializing LangFuse client for tracing...")
+    app.state.langfuse_client = Langfuse(
+        public_key=settings.langfuse.public_key,
+        secret_key=settings.langfuse.secret_key,
+        host=settings.langfuse.base_url,
+        tracing_enabled=settings.langfuse.enabled,
+    )
+    app.state.langfuse_сallback_handler = CallbackHandler(
+        public_key=settings.langfuse.public_key,
+    )
+
+    # Initialize agentic components
+    await app.state.logger.info("Setting up PostgreSQL checkpointer for memory persistence...")
+    async with AsyncConnectionPool(
+            conninfo=settings.agentic.checkpointer_postgres_connection_string,
+            kwargs={"autocommit": True},
+    ) as pool:
+        postgres_saver = AsyncPostgresSaver(pool)
+        await postgres_saver.setup()
+
+        # Set up the base language model (YandexGPT)
+        await app.state.logger.info("Setting up base YandexGPT wrapper...")
+        llm = ChatOpenAI(
+            api_key=settings.yandex_gpt.api_key,
+            base_url=settings.yandex_gpt.base_url,
+            model_name=settings.yandex_gpt.model_name,
+        )
+        
+        # Set up the base agent with tools and memory
+        await app.state.logger.info("Setting up base agent...")
+        base_agent_tools = [
+            StructuredTool.from_function(
+                name=sum_two_integers.__name__,
+                description=sum_two_integers.__doc__,
+                coroutine=sum_two_integers,  # Use coroutine for async execution
+            )
+        ]
+        app.state.base_agent = create_react_agent(
+            model=llm,
+            tools=base_agent_tools,
+            checkpointer=postgres_saver,  # Enables memory across interactions
+        )
+
+        # Finalize startup
+        await app.state.logger.info("Application startup complete!")
+        yield
+
+
+    # Shutdown
+    await app.state.logger.info("Application shutdown")
+    await app.state.logger.shutdown()
+
+
+# Initialize FastAPI application with lifespan management
+app = FastAPI(lifespan=lifespan)
+
+
+@app.post("/chat")
+async def chat_endpoint(message: str) -> dict[str, str]:
+    """
+    Mock chat endpoint.
+
+    Accepts a message and returns a mock response.
+    """
+    logger = app.state.logger
+    await logger.info(f"Received chat message: {message}")
+
+    # Mock response
+    response = f"Mock response to: {message}"
+
+    await logger.info(f"Sending response: {response}")
+    return {"response": response}
+
+
+@app.get("/")
+async def root() -> dict[str, str]:
+    """
+    Root endpoint.
+    """
+    return {"message": "Backend API is running"}
