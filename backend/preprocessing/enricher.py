@@ -31,7 +31,7 @@ from typing import Any
 import orjson
 from langchain_community.llms.vllm import VLLMOpenAI
 from langchain_core.output_parsers import PydanticOutputParser
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 from tqdm import tqdm
 
 # TODO change to our main setup
@@ -58,25 +58,6 @@ class VacancyData(BaseModel): # noqa: D101
     functions: list[str] | None = Field(default=None)
     optional: list[str] | None = Field(default=None)
     tools: list[str] | None = Field(default=None)
-
-    @field_validator("keywords")
-    def validate_keywords(cls, v):
-        """Ensure keywords list has at most 5 items."""
-        if v and len(v) > 5:
-            return v[:5]
-        return v
-
-    def to_dict(self) -> dict[str, Any]:
-        """Convert model to dictionary with all fields, including None values."""
-        result = {}
-        # TODO: change model_fields becaus of deprecation
-        for field_name in self.model_fields:
-            value = getattr(self, field_name)
-            # Convert Enum to string value
-            if isinstance(value, Enum):
-                value = value.value
-            result[field_name] = value
-        return result
 
 
 class VacancyProcessor:
@@ -350,7 +331,7 @@ class JSONDataProcessor:
             idx (int): Index of the vacancy in the data list.
             result (VacancyData): Extracted data to update.
         """
-        result_dict = result.to_dict()
+        result_dict = result.model_dump()
 
         # Update hard_skills, soft_skills, optional, and tools in requirements
         if "requirements" not in self.data[idx]:
