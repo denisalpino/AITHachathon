@@ -1,50 +1,72 @@
+"""
+Vacancy Extractor Agent.
+
+This module provides functionality to process job vacancy data using a language model.
+It defines Pydantic models to structure vacancy-related information and includes
+a VacancyProcessor class to interface with an LLM for extracting structured details from
+raw job descriptions. The module also provides the JSONDataProcessor class that loads raw JSON
+vacancies, applies LLM-driven enrichment in batches with checkpointing and progress tracking,
+and finally saves the processed vacancies.
+
+The key components are:
+- VacancyData: A Pydantic model that defines the schema for the enriched vacancy data.
+- VacancyProcessor: Responsible for constructing prompts, sending batch requests to the LLM via
+  the VLLMOpenAI client, and parsing model responses into VacancyData.
+- JSONDataProcessor: Handles the complete processing pipeline of reading raw vacancy data,
+  enriching it using VacancyProcessor, saving intermediate checkpoints, and outputting the final
+  results.
+
+Logging, batching, error handling, and retry strategies are implemented to ensure robust
+processing of vacancy data.
+"""
+
 import asyncio
 import json
-import time
 import logging
+import time
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import orjson
-from tqdm import tqdm
-from pydantic import BaseModel, Field, field_validator
 from langchain_community.llms.vllm import VLLMOpenAI
 from langchain_core.output_parsers import PydanticOutputParser
-
+from pydantic import BaseModel, Field, field_validator
+from tqdm import tqdm
 
 # TODO change to our main setup
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-class GradeEnum(str, Enum):
+# Doesn't need  to document because it will increase number of tokens
+class GradeEnum(str, Enum): # noqa: D101
     INTERN = "Стажер"
     JUNIOR = "Младший специалист"
     MIDDLE = "Средний специалист"
     SENIOR = "Старший специалист"
-    LEAD   = "Руководитель"
+    LEAD = "Руководитель"
 
+# Doesn't need  to document because it will increase number of tokens
+class VacancyData(BaseModel): # noqa: D101
+    hard_skills: list[str] | None = Field(default=None)
+    soft_skills: list[str] | None = Field(default=None)
+    grade: GradeEnum | None = Field(default=None)
+    org_description: str | None = Field(default=None)
+    keywords: list[str] | None = Field(default=None)
+    working_benefits: list[str] | None = Field(default=None)
+    functions: list[str] | None = Field(default=None)
+    optional: list[str] | None = Field(default=None)
+    tools: list[str] | None = Field(default=None)
 
-class VacancyData(BaseModel):
-    hard_skills: Optional[List[str]] = Field(default=None)
-    soft_skills: Optional[List[str]] = Field(default=None)
-    grade: Optional[GradeEnum] = Field(default=None)
-    org_description: Optional[str] = Field(default=None)
-    keywords: Optional[List[str]] = Field(default=None)
-    working_benefits: Optional[List[str]] = Field(default=None)
-    functions: Optional[List[str]] = Field(default=None)
-    optional: Optional[List[str]] = Field(default=None)
-    tools: Optional[List[str]] = Field(default=None)
-
-    @field_validator('keywords')
+    @field_validator("keywords")
     def validate_keywords(cls, v):
         """Ensure keywords list has at most 5 items."""
         if v and len(v) > 5:
             return v[:5]
         return v
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert model to dictionary with all fields, including None values."""
         result = {}
         # TODO: change model_fields becaus of deprecation
@@ -70,28 +92,28 @@ class VacancyProcessor:
         format_instructions (str): Format instructions for the LLM.
     """
 
-    SYSTEM_PROMPT = """Ты профессиональный HR-специалист. Извлеки структурированную информацию из текста вакансии.
-
-Извлеки следующую информацию:
-- Требуемые hard skills (максимум 5) - специальные навыки, отражающие умения и знания (не путать с инструментами)
-- Требуемые soft skills (максимум 5) - личностные качества
-- Грейд (только если явно указан или логически следует): Стажер, Младший специалист, Средний специалист, Старший специалист, Руководитель или null (если вакансия не подразумевает грейд)
-- Краткое описание компании (если явно упомянуто или null)
-- Точные ключевые слова (максимум 5), отражающие вакансию
-- Объективные преимущества работы (не путать с условиями) в компании на вакансии (если явно упомянуты, максимум 5, иначе - null)
-- Должностные обязанности, отражающие типичные действия и зоны ответственности (если явно упомянуты, максимум 5, иначе - null)
-- Дополнительные необязательные навыки/знания, которые будут плюсом (если явно упомянуты, максимум 5, иначе - null)
-- Инструменты, которыми должен владеть кандидат (например, станок ЧПУ, AutoCAD, Excel, Word, LangChain, токарный станок, кассовый аппарат)
-
-Извлекай только явно указанную информацию. Если данные отсутствуют, укажи null.
-Каждый элемент должен быть КРАТКИМ и ЛАКОНИЧНЫМ.
-Форматируй ответ строго согласно схеме."""
+    SYSTEM_PROMPT = (
+        "Ты профессиональный HR-специалист. Извлеки структурированную информацию из текста вакансии.\n\n"  # noqa: E501
+        "Извлеки следующую информацию:\n"
+        "- Требуемые hard skills (максимум 5) - специальные навыки, отражающие умения и знания (не путать с инструментами)\n"  # noqa: E501
+        "- Требуемые soft skills (максимум 5) - личностные качества\n"
+        "- Грейд (только если явно указан или логически следует): Стажер, Младший специалист, Средний специалист, Старший специалист, Руководитель или null (если вакансия не подразумевает грейд)\n"  # noqa: E501
+        "- Краткое описание компании (если явно упомянуто или null)\n"
+        "- Точные ключевые слова (максимум 5), отражающие вакансию\n"
+        "- Объективные преимущества работы (не путать с условиями) в компании на вакансии (если явно упомянуты, максимум 5, иначе - null)\n"  # noqa: E501
+        "- Должностные обязанности, отражающие типичные действия и зоны ответственности (если явно упомянуты, максимум 5, иначе - null)\n"  # noqa: E501
+        "- Дополнительные необязательные навыки/знания, которые будут плюсом (если явно упомянуты, максимум 5, иначе - null)\n"  # noqa: E501
+        "- Инструменты, которыми должен владеть кандидат (например, станок ЧПУ, AutoCAD, Excel, Word, LangChain, токарный станок, кассовый аппарат)\n\n"  # noqa: E501
+        "Извлекай только явно указанную информацию. Если данные отсутствуют, укажи null.\n"
+        "Каждый элемент должен быть КРАТКИМ и ЛАКОНИЧНЫМ.\n"
+        "Форматируй ответ строго согласно схеме."
+    )
 
     def __init__(
         self,
         model: str = "qwen3-4b-gptq",
         api_base: str = "http://localhost:8000/v1",
-        batch_size: int = 10
+        batch_size: int = 10,
     ):
         """
         Initialize the VacancyProcessor.
@@ -108,7 +130,7 @@ class VacancyProcessor:
             top_p=0.95,
             temperature=0.1,
             batch_size=batch_size,
-            max_tokens=1536
+            max_tokens=1536,
         )
         self.parser = PydanticOutputParser(pydantic_object=VacancyData)
         self.format_instructions = self.parser.get_format_instructions()
@@ -129,15 +151,15 @@ class VacancyProcessor:
             f"<|im_start|>assistant\n"
         )
 
-    async def process_batch(self, descriptions: List[str]) -> List[Optional[VacancyData]]:
+    async def process_batch(self, descriptions: list[str]) -> list[VacancyData | None]:
         """
         Process a batch of job descriptions.
 
         Args:
-            descriptions (List[str]): List of job description texts.
+            descriptions (list[str]): List of job description texts.
 
         Returns:
-            List[Optional[VacancyData]]: List of parsed results or None for failed parses.
+            list[Optional[VacancyData]]: List of parsed results or None for failed parses.
         """
         prompts = [self._build_prompt(desc) for desc in descriptions]
         results = []
@@ -148,8 +170,8 @@ class VacancyProcessor:
 
             for response in responses:
                 try:
-                    # TODO: Here can occur potential hidden bugs when generated answer was more than `max_tokens`,
-                    # and was cut off but  .parse() ignore such cases
+                    # TODO: Here can occur potential hidden bugs when generated answer was
+                    # more than `max_tokens`, and was cut off but  .parse() ignore such cases
                     results.append(self.parser.parse(response))
                 except Exception as e:
                     logger.error(f"Parsing error: {e}")
@@ -178,7 +200,7 @@ class JSONDataProcessor:
         output_path: Path,
         checkpoint_path: Path,
         batch_size: int = 10,
-        save_interval: int = 10
+        save_interval: int = 10,
     ):
         """
         Initialize the JSONDataProcessor.
@@ -189,6 +211,7 @@ class JSONDataProcessor:
             checkpoint_path (Path): Path to the checkpoint file.
             batch_size (int): Number of items to process in each batch.
             max_retries (int): Maximum number of retries for failed processing.
+            save_interval (int): Number of batches after which a checkpoint occurs
         """
         self.input_path = input_path
         self.output_path = output_path
@@ -200,23 +223,22 @@ class JSONDataProcessor:
         self.data = self._load_data()
         self._initialize_fields()
 
-    def _load_data(self) -> List[Dict[str, Any]]:
+    def _load_data(self) -> list[dict[str, Any]]:
         """Load JSON data from file efficiently."""
-        with open(self.input_path, 'rb') as f:
+        with open(self.input_path, "rb") as f:
             return orjson.loads(f.read())
 
     def _save_data(self) -> None:
         """Save processed data to JSON file efficiently."""
         # Создаем временный файл для атомарной записи
-        temp_file = self.output_path.with_suffix('.tmp')
+        temp_file = self.output_path.with_suffix(".tmp")
 
         try:
             # Используем orjson для более быстрой сериализации
-            with open(temp_file, 'wb') as f:
-                f.write(orjson.dumps(
-                    self.data,
-                    option=orjson.OPT_INDENT_2 | orjson.OPT_SERIALIZE_NUMPY
-                ))
+            with open(temp_file, "wb") as f:
+                f.write(
+                    orjson.dumps(self.data, option=orjson.OPT_INDENT_2 | orjson.OPT_SERIALIZE_NUMPY)
+                )
 
             # Атомарно заменяем старый файл новым
             if self.output_path.exists():
@@ -229,36 +251,37 @@ class JSONDataProcessor:
                 temp_file.unlink()
             raise
 
-    def _load_checkpoint(self) -> Dict[str, Any]:
+    def _load_checkpoint(self) -> dict[str, Any]:
         """
         Load checkpoint data from file.
 
         Returns:
-            Dict[str, Any]: Checkpoint data containing processed and failed indices.
+            dict[str, Any]: Checkpoint data containing processed and failed indices.
         """
         if self.checkpoint_path.exists():
             try:
-                with open(self.checkpoint_path, 'rb') as f:
+                with open(self.checkpoint_path, "rb") as f:
                     return orjson.loads(f.read())
             except json.JSONDecodeError:
                 logger.warning("Checkpoint file corrupted, starting from scratch")
         return {"processed_indices": [], "failed_indices": []}
 
-    def _save_checkpoint(self, checkpoint: Dict[str, Any]) -> None:
+    def _save_checkpoint(self, checkpoint: dict[str, Any]) -> None:
         """
         Save checkpoint data to file.
 
         Args:
-            checkpoint (Dict[str, Any]): Checkpoint data to save.
+            checkpoint (dict[str, Any]): Checkpoint data to save.
         """
-        temp_file = self.checkpoint_path.with_suffix('.tmp')
+        temp_file = self.checkpoint_path.with_suffix(".tmp")
 
         try:
-            with open(temp_file, 'wb') as f:
-                f.write(orjson.dumps(
-                    checkpoint,
-                    option=orjson.OPT_INDENT_2 | orjson.OPT_SERIALIZE_NUMPY
-                ))
+            with open(temp_file, "wb") as f:
+                f.write(
+                    orjson.dumps(
+                        checkpoint, option=orjson.OPT_INDENT_2 | orjson.OPT_SERIALIZE_NUMPY
+                    )
+                )
 
             if self.checkpoint_path.exists():
                 self.checkpoint_path.unlink()
@@ -270,35 +293,35 @@ class JSONDataProcessor:
                 temp_file.unlink()
             raise
 
-    def _initialize_fields(self) -> None:
+    def _initialize_fields(self) -> None:  # noqa: C901
         """Initialize all required fields with None values if they don't exist."""
         for vacancy in self.data:
             # Initialize requirements fields
-            if 'requirements' not in vacancy:
-                vacancy['requirements'] = {}
-            for field in ['hard_skills', 'soft_skills', 'optional', 'tools']:
-                if field not in vacancy['requirements']:
-                    vacancy['requirements'][field] = None
+            if "requirements" not in vacancy:
+                vacancy["requirements"] = {}
+            for field in ["hard_skills", "soft_skills", "optional", "tools"]:
+                if field not in vacancy["requirements"]:
+                    vacancy["requirements"][field] = None
 
             # Initialize job_info fields
-            if 'job_info' not in vacancy:
-                vacancy['job_info'] = {}
-            for field in ['grade', 'functions']:
-                if field not in vacancy['job_info']:
-                    vacancy['job_info'][field] = None
+            if "job_info" not in vacancy:
+                vacancy["job_info"] = {}
+            for field in ["grade", "functions"]:
+                if field not in vacancy["job_info"]:
+                    vacancy["job_info"][field] = None
 
             # Initialize employer_info fields
-            if 'employer_info' not in vacancy:
-                vacancy['employer_info'] = {}
-            for field in ['org_description', 'working_benefits']:
-                if field not in vacancy['employer_info']:
-                    vacancy['employer_info'][field] = None
+            if "employer_info" not in vacancy:
+                vacancy["employer_info"] = {}
+            for field in ["org_description", "working_benefits"]:
+                if field not in vacancy["employer_info"]:
+                    vacancy["employer_info"][field] = None
 
             # Initialize metadata fields
-            if 'metadata' not in vacancy:
-                vacancy['metadata'] = {}
-            if 'keywords' not in vacancy['metadata']:
-                vacancy['metadata']['keywords'] = None
+            if "metadata" not in vacancy:
+                vacancy["metadata"] = {}
+            if "keywords" not in vacancy["metadata"]:
+                vacancy["metadata"]["keywords"] = None
 
     def _format_time(self, seconds: float) -> str:
         """
@@ -330,35 +353,35 @@ class JSONDataProcessor:
         result_dict = result.to_dict()
 
         # Update hard_skills, soft_skills, optional, and tools in requirements
-        if 'requirements' not in self.data[idx]:
-            self.data[idx]['requirements'] = {}
+        if "requirements" not in self.data[idx]:
+            self.data[idx]["requirements"] = {}
 
-        self.data[idx]['requirements']['hard_skills'] = result_dict.get('hard_skills')
-        self.data[idx]['requirements']['soft_skills'] = result_dict.get('soft_skills')
-        self.data[idx]['requirements']['optional'] = result_dict.get('optional')
-        self.data[idx]['requirements']['tools'] = result_dict.get('tools')
+        self.data[idx]["requirements"]["hard_skills"] = result_dict.get("hard_skills")
+        self.data[idx]["requirements"]["soft_skills"] = result_dict.get("soft_skills")
+        self.data[idx]["requirements"]["optional"] = result_dict.get("optional")
+        self.data[idx]["requirements"]["tools"] = result_dict.get("tools")
 
         # Update grade and functions in job_info
-        if 'job_info' not in self.data[idx]:
-            self.data[idx]['job_info'] = {}
+        if "job_info" not in self.data[idx]:
+            self.data[idx]["job_info"] = {}
 
-        self.data[idx]['job_info']['grade'] = result_dict.get('grade')
-        self.data[idx]['job_info']['functions'] = result_dict.get('functions')
+        self.data[idx]["job_info"]["grade"] = result_dict.get("grade")
+        self.data[idx]["job_info"]["functions"] = result_dict.get("functions")
 
         # Update org_description and working_benefits in employer_info
-        if 'employer_info' not in self.data[idx]:
-            self.data[idx]['employer_info'] = {}
+        if "employer_info" not in self.data[idx]:
+            self.data[idx]["employer_info"] = {}
 
-        self.data[idx]['employer_info']['org_description'] = result_dict.get('org_description')
-        self.data[idx]['employer_info']['working_benefits'] = result_dict.get('working_benefits')
+        self.data[idx]["employer_info"]["org_description"] = result_dict.get("org_description")
+        self.data[idx]["employer_info"]["working_benefits"] = result_dict.get("working_benefits")
 
         # Update keywords in metadata
-        if 'metadata' not in self.data[idx]:
-            self.data[idx]['metadata'] = {}
+        if "metadata" not in self.data[idx]:
+            self.data[idx]["metadata"] = {}
 
-        self.data[idx]['metadata']['keywords'] = result_dict.get('keywords')
+        self.data[idx]["metadata"]["keywords"] = result_dict.get("keywords")
 
-    async def process(self) -> None:
+    async def process(self) -> None:  # noqa: C901
         """
         Execute the main processing loop.
 
@@ -393,7 +416,9 @@ class JSONDataProcessor:
             total=total_batches,
             desc="Processing batches",
             unit="batch",
-            bar_format="{l_bar}{bar}| {n_fmt}/{total_fmt} [{elapsed}<{remaining}, {rate_fmt}{postfix}]"
+            bar_format=(
+                "{l_bar}{bar}| {n_fmt}/{total_fmt} [{elapsed}<{remaining}, {rate_fmt}{postfix}]"
+            ),
         )
 
         batch_count = 0
@@ -401,7 +426,7 @@ class JSONDataProcessor:
         for batch_num in range(total_batches):
             start_time = time.time()
             start_idx = batch_num * self.batch_size
-            batch_indices = remaining_indices[start_idx:start_idx + self.batch_size]
+            batch_indices = remaining_indices[start_idx : start_idx + self.batch_size]
 
             if not batch_indices:
                 break
@@ -411,7 +436,7 @@ class JSONDataProcessor:
             valid_indices = []
 
             for idx in batch_indices:
-                descriptions = self.data[idx].get('job_info', {}).get('description', '')
+                descriptions = self.data[idx].get("job_info", {}).get("description", "")
 
                 if descriptions:
                     batch_descriptions.append(descriptions)
@@ -424,7 +449,7 @@ class JSONDataProcessor:
                 results = await self.processor.process_batch(batch_descriptions)
 
                 # Update data with processed results
-                for idx, result in zip(valid_indices, results):
+                for idx, result in zip(valid_indices, results, strict=False):
                     if result is not None:  # Successful processing
                         self._update_vacancy_data(idx, result)
                         processed_indices.add(idx)
@@ -440,7 +465,7 @@ class JSONDataProcessor:
             if batch_count % self.save_interval == 0:
                 checkpoint = {
                     "processed_indices": list(processed_indices),
-                    "failed_indices": list(failed_indices)
+                    "failed_indices": list(failed_indices),
                 }
                 self._save_checkpoint(checkpoint)
                 self._save_data()
@@ -457,12 +482,14 @@ class JSONDataProcessor:
             items_per_second = self.batch_size / avg_time if avg_time > 0 else 0
 
             # Update progress bar
-            pbar.set_postfix({
-                "avg_time": self._format_time(avg_time),
-                "processed": f"{items_processed}/{len(self.data)}",
-                "failed": f"{len(failed_indices)}",
-                "items/s": f"{items_per_second:.1f}"
-            })
+            pbar.set_postfix(
+                {
+                    "avg_time": self._format_time(avg_time),
+                    "processed": f"{items_processed}/{len(self.data)}",
+                    "failed": f"{len(failed_indices)}",
+                    "items/s": f"{items_per_second:.1f}",
+                }
+            )
             pbar.update(1)
 
         pbar.close()
@@ -470,7 +497,7 @@ class JSONDataProcessor:
         # Final save
         checkpoint = {
             "processed_indices": list(processed_indices),
-            "failed_indices": list(failed_indices)
+            "failed_indices": list(failed_indices),
         }
         self._save_checkpoint(checkpoint)
         self._save_data()
@@ -485,7 +512,11 @@ class JSONDataProcessor:
             logger.info(f"Failed to process: {len(failed_indices)} items")
 
             # Remove checkpoint file if all vacancies were processed successfully
-            if len(failed_indices) == 0 and len(processed_indices) == len(self.data) and self.checkpoint_path.exists():
+            if (
+                len(failed_indices) == 0
+                and len(processed_indices) == len(self.data)
+                and self.checkpoint_path.exists()
+            ):
                 self.checkpoint_path.unlink()
                 logger.info("Checkpoint file removed as all vacancies were processed successfully")
 
@@ -501,7 +532,7 @@ async def main():
         "output_path": Path("./data/processed_vacancies.json"),
         "checkpoint_path": Path("./data/checkpoint.json"),
         "batch_size": 10,
-        "save_interval": 10
+        "save_interval": 10,
     }
 
     # Retry mechanism for the entire process
