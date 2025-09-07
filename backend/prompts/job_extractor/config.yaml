@@ -8,5 +8,6 @@ llm:
   batch_size: 10
   max_tokens: 1536
 prompts:
-  system: system.md
+  system: system.j2
   user: user.j2
+  chat_template: chat_template.j2

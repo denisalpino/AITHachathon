@@ -1,0 +1,9 @@
+name: scriptwriter
+description: null
+llm:
+  temperature: 0.8
+  max_tokens: 2048
+prompts:
+  system: system.j2
+  user: user.j2
+  chat_template: null
