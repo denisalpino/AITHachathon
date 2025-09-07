@@ -22,7 +22,6 @@ processing of vacancy data.
 
 import asyncio
 import json
-import logging
 import time
 from enum import Enum
 from pathlib import Path
@@ -34,10 +33,9 @@ from langchain_core.output_parsers import PydanticOutputParser
 from pydantic import BaseModel, Field
 from tqdm import tqdm
 
-# TODO change to our main setup
-# Configure logging
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+from core.settings import settings
+from core.logging import setup_logger
+
 
 # Doesn't need  to document because it will increase number of tokens
 class GradeEnum(str, Enum): # noqa: D101
@@ -71,6 +69,7 @@ class VacancyProcessor:
         llm (VLLMOpenAI): Language model client for processing.
         parser (PydanticOutputParser): Parser for LLM responses.
         format_instructions (str): Format instructions for the LLM.
+        logger (Logger): Async logger instance.
     """
 
     SYSTEM_PROMPT = (
@@ -93,8 +92,9 @@ class VacancyProcessor:
     def __init__(
         self,
         model: str = "qwen3-4b-gptq",
-        api_base: str = "http://localhost:8000/v1",
+        base_url: str = "http://localhost:8000/v1",
         batch_size: int = 10,
+        logger: Any = None
     ):
         """
         Initialize the VacancyProcessor.
@@ -103,10 +103,12 @@ class VacancyProcessor:
             model (str): Serve name of the language model to use.
             api_base (str): Base URL for the LLM API.
             batch_size (int): Number of items to process in a single batch.
+            logger (Logger): Async logger instance.
         """
+        self.logger = logger
         self.llm = VLLMOpenAI(
             model=model,
-            base_url=api_base,
+            base_url=base_url,
             api_key="EMPTY",
             top_p=0.95,
             temperature=0.1,
@@ -155,14 +157,14 @@ class VacancyProcessor:
                     # more than `max_tokens`, and was cut off but  .parse() ignore such cases
                     results.append(self.parser.parse(response))
                 except Exception as e:
-                    logger.error(f"Parsing error: {e}")
+                    await self.logger.error(f"Structured output parsing error: {e}")
                     # Create an empty result with all fields set to None
                     results.append(VacancyData())
 
             return results
 
         except Exception as e:
-            logger.error(f"Batch processing failed: {e}")
+            await self.logger.error(f"Batch processing failed: {e}")
             # Return None for all items in batch to indicate complete failure
             return [None for _ in prompts]
 
@@ -182,6 +184,7 @@ class JSONDataProcessor:
         checkpoint_path: Path,
         batch_size: int = 10,
         save_interval: int = 10,
+        logger: Any = None
     ):
         """
         Initialize the JSONDataProcessor.
@@ -193,13 +196,15 @@ class JSONDataProcessor:
             batch_size (int): Number of items to process in each batch.
             max_retries (int): Maximum number of retries for failed processing.
             save_interval (int): Number of batches after which a checkpoint occurs
+            logger (Logger): Async logger instance.
         """
         self.input_path = input_path
         self.output_path = output_path
         self.checkpoint_path = checkpoint_path
         self.batch_size = batch_size
         self.save_interval = save_interval
-        self.processor = VacancyProcessor(batch_size=batch_size)
+        self.logger = logger
+        self.processor = VacancyProcessor(batch_size=batch_size, logger=logger)
         self.batch_times = []  # Track processing times for each batch
         self.data = self._load_data()
         self._initialize_fields()
@@ -209,7 +214,7 @@ class JSONDataProcessor:
         with open(self.input_path, "rb") as f:
             return orjson.loads(f.read())
 
-    def _save_data(self) -> None:
+    async def _save_data(self) -> None:
         """Save processed data to JSON file efficiently."""
         # Создаем временный файл для атомарной записи
         temp_file = self.output_path.with_suffix(".tmp")
@@ -227,12 +232,12 @@ class JSONDataProcessor:
             temp_file.rename(self.output_path)
 
         except Exception as e:
-            logger.error(f"Error saving data: {e}")
+            await self.logger.error(f"Error saving data: {e}")
             if temp_file.exists():
                 temp_file.unlink()
             raise
 
-    def _load_checkpoint(self) -> dict[str, Any]:
+    async def _load_checkpoint(self) -> dict[str, Any]:
         """
         Load checkpoint data from file.
 
@@ -244,10 +249,10 @@ class JSONDataProcessor:
                 with open(self.checkpoint_path, "rb") as f:
                     return orjson.loads(f.read())
             except json.JSONDecodeError:
-                logger.warning("Checkpoint file corrupted, starting from scratch")
+                await self.logger.warning("Checkpoint file corrupted, starting from scratch")
         return {"processed_indices": [], "failed_indices": []}
 
-    def _save_checkpoint(self, checkpoint: dict[str, Any]) -> None:
+    async def _save_checkpoint(self, checkpoint: dict[str, Any]) -> None:
         """
         Save checkpoint data to file.
 
@@ -269,7 +274,7 @@ class JSONDataProcessor:
             temp_file.rename(self.checkpoint_path)
 
         except Exception as e:
-            logger.error(f"Error saving checkpoint: {e}")
+            await self.logger.error(f"Error saving checkpoint: {e}")
             if temp_file.exists():
                 temp_file.unlink()
             raise
@@ -369,7 +374,7 @@ class JSONDataProcessor:
         This method processes job vacancies in batches, saving progress
         after each batch and handling errors gracefully.
         """
-        checkpoint = self._load_checkpoint()
+        checkpoint = await self._load_checkpoint()
         processed_indices = set(checkpoint.get("processed_indices", []))
         failed_indices = set(checkpoint.get("failed_indices", []))
 
@@ -381,16 +386,16 @@ class JSONDataProcessor:
 
         # Remove checkpoint file if all vacancies were processed successfully
         if total_items == 0:
-            logger.info("All items have already been processed")
+            await self.logger.info("All items have already been processed")
 
             # Remove checkpoint file if all vacancies were processed successfully
             if len(failed_indices) == 0 and self.checkpoint_path.exists():
                 self.checkpoint_path.unlink()
-                logger.info("Checkpoint file removed as all vacancies were processed successfully")
+                await self.logger.info("Checkpoint file removed as all vacancies were processed successfully")
             return
 
-        logger.info(f"Starting processing of {total_items} items in {total_batches} batches")
-        logger.info(f"Previously failed items: {len(failed_indices)}")
+        await self.logger.info(f"Starting processing of {total_items} items in {total_batches} batches")
+        await self.logger.info(f"Previously failed items: {len(failed_indices)}")
 
         # Create progress bar
         pbar = tqdm(
@@ -423,7 +428,7 @@ class JSONDataProcessor:
                     batch_descriptions.append(descriptions)
                     valid_indices.append(idx)
                 else:
-                    logger.warning(f"No requirements found for vacancy at index {idx}")
+                    await self.logger.warning(f"No requirements found for vacancy at index {idx}")
 
             # Process batch if we have valid requirements
             if batch_descriptions:
@@ -448,10 +453,10 @@ class JSONDataProcessor:
                     "processed_indices": list(processed_indices),
                     "failed_indices": list(failed_indices),
                 }
-                self._save_checkpoint(checkpoint)
-                self._save_data()
+                await self._save_checkpoint(checkpoint)
+                await self._save_data()
 
-            logger.info(f"Completed batch {batch_num + 1}/{total_batches}")
+            await self.logger.info(f"Completed batch {batch_num + 1}/{total_batches}")
 
             # Calculate and record batch processing time
             batch_time = time.time() - start_time
@@ -480,17 +485,17 @@ class JSONDataProcessor:
             "processed_indices": list(processed_indices),
             "failed_indices": list(failed_indices),
         }
-        self._save_checkpoint(checkpoint)
-        self._save_data()
+        await self._save_checkpoint(checkpoint)
+        await self._save_data()
 
         # Print final statistics
         if self.batch_times:
             total_time = sum(self.batch_times)
             avg_batch_time = total_time / len(self.batch_times)
-            logger.info(f"Processing completed in {self._format_time(total_time)}")
-            logger.info(f"Average batch processing time: {self._format_time(avg_batch_time)}")
-            logger.info(f"Successfully processed: {len(processed_indices)} items")
-            logger.info(f"Failed to process: {len(failed_indices)} items")
+            await self.logger.info(f"Processing completed in {self._format_time(total_time)}")
+            await self.logger.info(f"Average batch processing time: {self._format_time(avg_batch_time)}")
+            await self.logger.info(f"Successfully processed: {len(processed_indices)} items")
+            await self.logger.info(f"Failed to process: {len(failed_indices)} items")
 
             # Remove checkpoint file if all vacancies were processed successfully
             if (
@@ -499,7 +504,7 @@ class JSONDataProcessor:
                 and self.checkpoint_path.exists()
             ):
                 self.checkpoint_path.unlink()
-                logger.info("Checkpoint file removed as all vacancies were processed successfully")
+                await self.logger.info("Checkpoint file removed as all vacancies were processed successfully")
 
 
 async def main():
@@ -508,12 +513,16 @@ async def main():
 
     Configures and runs the data processing pipeline.
     """
+    # Set up logger
+    logger = await setup_logger(__name__)
+
     config = {
         "input_path": Path("./data/raw_vacancies.json"),
         "output_path": Path("./data/processed_vacancies.json"),
         "checkpoint_path": Path("./data/checkpoint.json"),
         "batch_size": 10,
         "save_interval": 10,
+        "logger": logger
     }
 
     # Retry mechanism for the entire process
@@ -522,15 +531,18 @@ async def main():
         try:
             processor = JSONDataProcessor(**config)
             await processor.process()
-            logger.info("Processing completed successfully")
+            await logger.info("Processing completed successfully")
             break
         except Exception as e:
-            logger.error(f"Global attempt {attempt + 1} failed: {e}")
+            await logger.error(f"Global attempt {attempt + 1} failed: {e}")
             if attempt < max_global_retries - 1:
                 pass
             else:
                 logger.error("All global retry attempts failed")
                 raise
+
+     # Shut down the logger
+    await logger.shutdown()
 
 
 if __name__ == "__main__":
