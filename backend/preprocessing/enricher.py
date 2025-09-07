@@ -33,8 +33,8 @@ from langchain_core.output_parsers import PydanticOutputParser
 from pydantic import BaseModel, Field
 from tqdm import tqdm
 
-from core.settings import settings
 from core.logging import setup_logger
+from core.settings import settings  # noqa
 
 
 # Doesn't need  to document because it will increase number of tokens
@@ -93,27 +93,38 @@ class VacancyProcessor:
         self,
         model: str = "qwen3-4b-gptq",
         base_url: str = "http://localhost:8000/v1",
+        api_key: str = "EMPTY",
         batch_size: int = 10,
-        logger: Any = None
+        top_p: float = 0.95,
+        temperature: float = 0.1,
+        max_tokens: int = 1536,
+        logger: Any = None # noqa: ANN401
     ):
         """
         Initialize the VacancyProcessor.
 
         Args:
             model (str): Serve name of the language model to use.
-            api_base (str): Base URL for the LLM API.
+            base_url (str): Base URL for the LLM API.
+            api_key (str): Any string value for compatibility with OpenAI API.
             batch_size (int): Number of items to process in a single batch.
+            top_p (int): Number of items to process in a single batch.
+            temperature (int): Number of items to process in a single batch.
+            max_tokens (int): Maximum number of tokens for generation.
             logger (Logger): Async logger instance.
+
+        Notes:
+            In the VLLMOpenAI wrapper, `max_tokens` means `max_completion_tokens`
         """
         self.logger = logger
         self.llm = VLLMOpenAI(
             model=model,
             base_url=base_url,
-            api_key="EMPTY",
-            top_p=0.95,
-            temperature=0.1,
+            api_key=api_key,
+            top_p=top_p,
+            temperature=temperature,
             batch_size=batch_size,
-            max_tokens=1536,
+            max_tokens=max_tokens,
         )
         self.parser = PydanticOutputParser(pydantic_object=VacancyData)
         self.format_instructions = self.parser.get_format_instructions()
@@ -184,7 +195,8 @@ class JSONDataProcessor:
         checkpoint_path: Path,
         batch_size: int = 10,
         save_interval: int = 10,
-        logger: Any = None
+        logger: Any = None, # noqa: ANN401
+        **kwargs # noqa: ANN003
     ):
         """
         Initialize the JSONDataProcessor.
@@ -195,8 +207,9 @@ class JSONDataProcessor:
             checkpoint_path (Path): Path to the checkpoint file.
             batch_size (int): Number of items to process in each batch.
             max_retries (int): Maximum number of retries for failed processing.
-            save_interval (int): Number of batches after which a checkpoint occurs
+            save_interval (int): Number of batches after which a checkpoint occurs.
             logger (Logger): Async logger instance.
+            **kwargs: Arguments for `VacancyProcessor`.
         """
         self.input_path = input_path
         self.output_path = output_path
@@ -204,7 +217,7 @@ class JSONDataProcessor:
         self.batch_size = batch_size
         self.save_interval = save_interval
         self.logger = logger
-        self.processor = VacancyProcessor(batch_size=batch_size, logger=logger)
+        self.processor = VacancyProcessor(batch_size=batch_size, logger=logger, **kwargs)
         self.batch_times = []  # Track processing times for each batch
         self.data = self._load_data()
         self._initialize_fields()
@@ -391,10 +404,14 @@ class JSONDataProcessor:
             # Remove checkpoint file if all vacancies were processed successfully
             if len(failed_indices) == 0 and self.checkpoint_path.exists():
                 self.checkpoint_path.unlink()
-                await self.logger.info("Checkpoint file removed as all vacancies were processed successfully")
+                await self.logger.info(
+                    "Checkpoint file removed as all vacancies were processed successfully"
+                )
             return
 
-        await self.logger.info(f"Starting processing of {total_items} items in {total_batches} batches")
+        await self.logger.info(
+            f"Starting processing of {total_items} items in {total_batches} batches"
+        )
         await self.logger.info(f"Previously failed items: {len(failed_indices)}")
 
         # Create progress bar
@@ -492,10 +509,12 @@ class JSONDataProcessor:
         if self.batch_times:
             total_time = sum(self.batch_times)
             avg_batch_time = total_time / len(self.batch_times)
-            await self.logger.info(f"Processing completed in {self._format_time(total_time)}")
-            await self.logger.info(f"Average batch processing time: {self._format_time(avg_batch_time)}")
-            await self.logger.info(f"Successfully processed: {len(processed_indices)} items")
-            await self.logger.info(f"Failed to process: {len(failed_indices)} items")
+            await self.logger.info(
+                f"Processing completed in {self._format_time(total_time)}\n"
+                f"Average batch processing time: {self._format_time(avg_batch_time)}\n"
+                f"Successfully processed: {len(processed_indices)} items\n"
+                f"Failed to process: {len(failed_indices)} items"
+            )
 
             # Remove checkpoint file if all vacancies were processed successfully
             if (
@@ -504,7 +523,9 @@ class JSONDataProcessor:
                 and self.checkpoint_path.exists()
             ):
                 self.checkpoint_path.unlink()
-                await self.logger.info("Checkpoint file removed as all vacancies were processed successfully")
+                await self.logger.info(
+                    "Checkpoint file removed as all vacancies were processed successfully"
+                )
 
 
 async def main():
@@ -516,17 +537,18 @@ async def main():
     # Set up logger
     logger = await setup_logger(__name__)
 
-    config = {
-        "input_path": Path("./data/raw_vacancies.json"),
-        "output_path": Path("./data/processed_vacancies.json"),
-        "checkpoint_path": Path("./data/checkpoint.json"),
-        "batch_size": 10,
-        "save_interval": 10,
-        "logger": logger
-    }
+    config: dict[str, Any] = dict(
+        input_path=Path("./data/raw_vacancies.json"),
+        output_path=Path("./data/processed_vacancies.json"),
+        checkpoint_path=Path("./data/checkpoint.json"),
+        batch_size=10,
+        save_interval=10,
+        logger=logger,
+        # Kwargs for VacancyProcessor
+    )
 
     # Retry mechanism for the entire process
-    max_global_retries = 5
+    max_global_retries = 3
     for attempt in range(max_global_retries):
         try:
             processor = JSONDataProcessor(**config)
