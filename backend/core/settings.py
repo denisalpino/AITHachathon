@@ -8,6 +8,27 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+class AppSettings(BaseSettings):
+    """
+    Application settings for server configuration.
+
+    Attributes:
+        port (int): Port for the FastAPI application server.
+        cors_origins (list[str]): List of allowed CORS origins.
+    """
+
+    port: int = 8000
+    cors_origins: list[str] = ["http://localhost:3000", "http://localhost:3001", "http://localhost:5173"]
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        env_prefix="APP_",
+        extra="ignore",
+    )
+
+
 class QdrantSettings(BaseSettings):
     """
     Settings for Qdrant vector store.
@@ -233,6 +254,7 @@ class Settings(BaseSettings):
     Main settings class that holds all application settings.
 
     Attributes:
+        app (AppSettings): Instance of AppSettings containing application server settings.
         yandex_gpt (YandexGPTSettings): Instance of YandexGPTSettings containing
             Yandex GPT API settings.
         yandex_embedder (YandexEmbedderSettings): Instance of YandexEmbedderSettings
@@ -246,6 +268,7 @@ class Settings(BaseSettings):
             LanggraphCheckpointerSettings containing LangGraph Checkpointer settings.
     """
 
+    app: AppSettings = AppSettings()
     yandex_gpt: YandexGPTSettings = YandexGPTSettings()
     yandex_embedder: YandexEmbedderSettings = YandexEmbedderSettings()
     langfuse: LangfuseSettings = LangfuseSettings()
