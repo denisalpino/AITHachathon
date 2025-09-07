@@ -1,9 +1,9 @@
-# services:
-#   frontend:
-#     build:
-#       context: .
-#     env_file:
-#       - .env
-#     depends_on:
-#       - backend
-#     restart: unless-stopped
+services:
+  frontend:
+    build:
+      context: .
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
