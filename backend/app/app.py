@@ -5,11 +5,14 @@ This module sets up the FastAPI application with lifespan management,
 logging, and API endpoints.
 """
 
+import json
 import sys
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from langchain_core.tools.structured import StructuredTool
 from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.postgres.aio import AsyncConnectionPool, AsyncPostgresSaver
@@ -55,14 +58,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         host=settings.langfuse.base_url,
         tracing_enabled=settings.langfuse.enabled,
     )
-    app.state.langfuse_сallback_handler = CallbackHandler(
+    app.state.langfuse_callback_handler = CallbackHandler(
         public_key=settings.langfuse.public_key,
     )
 
     # Initialize agentic components
     await app.state.logger.info("Setting up PostgreSQL checkpointer for memory persistence...")
     async with AsyncConnectionPool(
-            conninfo=settings.agentic.checkpointer_postgres_connection_string,
+            conninfo=settings.langgraph_checkpointer.postgres_connection_string,
             kwargs={"autocommit": True},
     ) as pool:
         postgres_saver = AsyncPostgresSaver(pool)
@@ -104,22 +107,46 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 # Initialize FastAPI application with lifespan management
 app = FastAPI(lifespan=lifespan)
 
+# Add CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000", "http://localhost:3001", "http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
-@app.post("/chat")
-async def chat_endpoint(message: str) -> dict[str, str]:
-    """
-    Mock chat endpoint.
 
-    Accepts a message and returns a mock response.
-    """
+@app.post("/chat_base_agent")
+async def chat_base_agent(message: str, thread_id: str, user_id: str):
+    """Chat with the base agent."""
     logger = app.state.logger
     await logger.info(f"Received chat message: {message}")
 
-    # Mock response
-    response = f"Mock response to: {message}"
+    inputs = {"messages": [("user", message)]}
+    config = {
+        "configurable": {"thread_id": thread_id, "user_id": user_id},
+        "callbacks": [app.state.langfuse_callback_handler],
+        "run_name": "process-base-agent-chat-message",
+        "tags": ["chat", "fastapi", "base_agent"],
+        "metadata": {"langfuse_session_id": thread_id},
+    }
 
-    await logger.info(f"Sending response: {response}")
-    return {"response": response}
+    async def generate():
+        async for event in app.state.base_agent.astream(
+            inputs,
+            config=config,
+            stream_mode="messages",
+        ):
+            await logger.info(event)
+            # Serialize the event
+            message_obj = event[0]
+            metadata = event[1]
+            # Assuming message_obj has dict() method for serialization
+            message_dict = message_obj.dict() if hasattr(message_obj, 'dict') else str(message_obj)
+            yield json.dumps({"message": message_dict, "metadata": metadata}) + "\n"
+
+    return StreamingResponse(generate(), media_type="application/x-ndjson")
 
 
 @app.get("/")
