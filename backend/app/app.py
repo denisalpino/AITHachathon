@@ -7,18 +7,18 @@ logging, and API endpoints.
 
 import json
 import sys
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from langchain_core.tools.structured import StructuredTool
 from langchain_openai import ChatOpenAI
-from langgraph.checkpoint.postgres.aio import AsyncConnectionPool, AsyncPostgresSaver
-from langgraph.prebuilt import create_react_agent
 from langfuse._client.client import Langfuse
 from langfuse.langchain import CallbackHandler
+from langgraph.checkpoint.postgres.aio import AsyncConnectionPool, AsyncPostgresSaver
+from langgraph.prebuilt import create_react_agent
 
 # Add parent directory to sys.path for local imports
 sys.path.insert(0, "..")
@@ -65,8 +65,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Initialize agentic components
     await app.state.logger.info("Setting up PostgreSQL checkpointer for memory persistence...")
     async with AsyncConnectionPool(
-            conninfo=settings.langgraph_checkpointer.postgres_connection_string,
-            kwargs={"autocommit": True},
+        conninfo=settings.langgraph_checkpointer.postgres_connection_string,
+        kwargs={"autocommit": True},
     ) as pool:
         postgres_saver = AsyncPostgresSaver(pool)
         await postgres_saver.setup()
@@ -78,7 +78,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             base_url=settings.yandex_gpt.base_url,
             model_name=settings.yandex_gpt.model_name,
         )
-        
+
         # Set up the base agent with tools and memory
         await app.state.logger.info("Setting up base agent...")
         base_agent_tools = [
@@ -97,7 +97,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         # Finalize startup
         await app.state.logger.info("Application startup complete!")
         yield
-
 
     # Shutdown
     await app.state.logger.info("Application shutdown")
@@ -118,7 +117,7 @@ app.add_middleware(
 
 
 @app.post("/chat_base_agent")
-async def chat_base_agent(message: str, thread_id: str, user_id: str):
+async def chat_base_agent(message: str, thread_id: str, user_id: str) -> StreamingResponse:
     """Chat with the base agent."""
     logger = app.state.logger
     await logger.info(f"Received chat message: {message}")
@@ -143,7 +142,7 @@ async def chat_base_agent(message: str, thread_id: str, user_id: str):
             message_obj = event[0]
             metadata = event[1]
             # Assuming message_obj has dict() method for serialization
-            message_dict = message_obj.dict() if hasattr(message_obj, 'dict') else str(message_obj)
+            message_dict = message_obj.dict() if hasattr(message_obj, "dict") else str(message_obj)
             yield json.dumps({"message": message_dict, "metadata": metadata}) + "\n"
 
     return StreamingResponse(generate(), media_type="application/x-ndjson")
@@ -151,7 +150,5 @@ async def chat_base_agent(message: str, thread_id: str, user_id: str):
 
 @app.get("/")
 async def root() -> dict[str, str]:
-    """
-    Root endpoint.
-    """
+    """Root endpoint."""
     return {"message": "Backend API is running"}
