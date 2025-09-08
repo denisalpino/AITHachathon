@@ -19,7 +19,7 @@ class CORSSettings(BaseSettings):
         allow_headers (list[str]): List of allowed HTTP headers for CORS.
     """
 
-    origins: list[str] = Field(default=["http://localhost:7777", "http://localhost:5173"])
+    origins: list[str] = Field(default=["http://localhost:80", "http://localhost:5173"])
     allow_credentials: bool = True
     allow_methods: list[str] = Field(default=["*"])
     allow_headers: list[str] = Field(default=["*"])
