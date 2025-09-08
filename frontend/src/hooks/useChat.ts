@@ -9,7 +9,7 @@ interface Message {
 const generateRandomId = (): string =>
   Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
 
-export const useChat = () => {
+export const useChat = (endpoint: string = '/chat_base_agent') => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -35,13 +35,12 @@ export const useChat = () => {
 
     try {
       const apiBaseUrl = (import.meta as any).env?.VITE_API_BASE_URL || 'http://localhost:8000';
-      const apiEndpoint = (import.meta as any).env?.VITE_API_ENDPOINT || '/chat_base_agent';
       const params = new URLSearchParams({
         message: userMessage.content,
         thread_id: threadId,
         user_id: userId
       });
-      const response = await fetch(`${apiBaseUrl}${apiEndpoint}?${params}`, {
+      const response = await fetch(`${apiBaseUrl}${endpoint}?${params}`, {
         method: 'POST'
       });
 

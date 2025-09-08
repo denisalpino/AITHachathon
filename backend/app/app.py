@@ -10,7 +10,7 @@ import sys
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from langchain_core.tools.structured import StructuredTool
@@ -151,6 +151,79 @@ async def chat_base_agent(message: str, thread_id: str, user_id: str) -> Streami
             yield json.dumps({"message": message_dict, "metadata": metadata}) + "\n"
 
     return StreamingResponse(generate(), media_type="application/x-ndjson")
+
+
+@app.post("/chat_start_questionnaire_finalizer")
+async def chat_start_questionnaire_finalizer(message: str, thread_id: str, user_id: str) -> StreamingResponse:
+    """Chat with the questionnaire finalizer agent."""
+    logger = app.state.logger
+    await logger.info(f"Received questionnaire finalizer chat message: {message}")
+
+    # Prepare inputs and configuration for the agent call
+    inputs = {"messages": [{"role": "user", "content": message}]}
+    config = {
+        "configurable": {"thread_id": thread_id, "user_id": user_id},
+        "callbacks": [app.state.langfuse_callback_handler],
+        "run_name": "process-questionnaire-finalizer-chat-message",
+        "metadata": {
+            "langfuse_session_id": thread_id,
+            "langfuse_user_id": user_id,
+            "langfuse_tags": ["chat", "fastapi", "questionnaire_finalizer"],
+        },
+    }
+
+    async def generate():
+        # Stream events from the agent call
+        async for event in app.state.base_agent.astream(
+            inputs,
+            config=config,
+            stream_mode="messages",
+        ):
+            await logger.debug(event)
+            # Serialize the event
+            message_obj = event[0]
+            metadata = event[1]
+            message_dict = message_obj.dict() if hasattr(message_obj, "dict") else str(message_obj)
+            # Yield as newline-delimited JSON
+            yield json.dumps({"message": message_dict, "metadata": metadata}) + "\n"
+
+    return StreamingResponse(generate(), media_type="application/x-ndjson")
+
+
+@app.post("/process_resume")
+async def process_resume(resume: UploadFile = File(...)):
+    """Process uploaded resume PDF and extract information."""
+    logger = app.state.logger
+    await logger.info(f"Received resume upload: {resume.filename}")
+
+    try:
+        # Read the PDF content
+        content = await resume.read()
+
+        # Try to extract text, but handle binary data gracefully
+        try:
+            pdf_text = content.decode('utf-8')
+        except UnicodeDecodeError:
+            try:
+                pdf_text = content.decode('latin-1')
+            except UnicodeDecodeError:
+                pdf_text = f"Binary PDF content ({len(content)} bytes)"
+
+        await logger.info(f"Extracted PDF text: {pdf_text[:500]}...")  # Log first 500 chars
+
+        # Mock response - in real implementation, this would extract actual fields
+        # For now, simulate partial extraction
+        response = {
+            "extractedFields": ["name", "email"],  # Fields that were extracted
+            "missingFields": ["phone", "experience", "skills"],  # Fields that need to be filled
+            "isFull": False  # Whether all required fields are extracted
+        }
+
+        return response
+
+    except Exception as e:
+        await logger.error(f"Error processing resume: {str(e)}")
+        return {"error": "Failed to process resume", "extractedFields": [], "missingFields": ["all"], "isFull": False}
 
 
 @app.get("/")
