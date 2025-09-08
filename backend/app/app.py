@@ -122,27 +122,32 @@ async def chat_base_agent(message: str, thread_id: str, user_id: str) -> Streami
     logger = app.state.logger
     await logger.info(f"Received chat message: {message}")
 
-    inputs = {"messages": [("user", message)]}
+    # Prepare inputs and configuration for the agent call
+    inputs = {"messages": [{"role": "user", "content": message}]}
     config = {
         "configurable": {"thread_id": thread_id, "user_id": user_id},
         "callbacks": [app.state.langfuse_callback_handler],
         "run_name": "process-base-agent-chat-message",
-        "tags": ["chat", "fastapi", "base_agent"],
-        "metadata": {"langfuse_session_id": thread_id},
+        "metadata": {
+            "langfuse_session_id": thread_id,
+            "langfuse_user_id": user_id,
+            "langfuse_tags": ["chat", "fastapi", "base_agent"],
+        },
     }
 
     async def generate():
+        # Stream events from the agent call
         async for event in app.state.base_agent.astream(
             inputs,
             config=config,
             stream_mode="messages",
         ):
-            await logger.info(event)
+            await logger.debug(event)
             # Serialize the event
             message_obj = event[0]
             metadata = event[1]
-            # Assuming message_obj has dict() method for serialization
             message_dict = message_obj.dict() if hasattr(message_obj, "dict") else str(message_obj)
+            # Yield as newline-delimited JSON
             yield json.dumps({"message": message_dict, "metadata": metadata}) + "\n"
 
     return StreamingResponse(generate(), media_type="application/x-ndjson")
