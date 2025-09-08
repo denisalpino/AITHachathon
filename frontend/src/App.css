@@ -312,3 +312,228 @@ button:disabled {
     font-size: 12px;
   }
 }
+
+/* Home Page Styles */
+.home {
+  text-align: center;
+  padding: 50px 20px;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 20px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  max-width: 600px;
+  width: 100%;
+}
+
+.home h1 {
+  color: #2d3748;
+  margin-bottom: 40px;
+  font-size: 2.5rem;
+}
+
+.navigation {
+  display: flex;
+  gap: 20px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.navigation button {
+  min-width: 150px;
+}
+
+/* Start Questionnaire Styles */
+.start-questionnaire {
+  text-align: center;
+  padding: 40px 20px;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 20px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  max-width: 600px;
+  width: 100%;
+}
+
+.start-questionnaire h1 {
+  color: #2d3748;
+  margin-bottom: 40px;
+  font-size: 2rem;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  align-items: center;
+}
+
+.option {
+  background: rgba(240, 248, 255, 0.85);
+  padding: 30px;
+  border-radius: 15px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+  width: 100%;
+  max-width: 400px;
+}
+
+.option h3 {
+  color: #2d3748;
+  margin-bottom: 20px;
+  font-size: 1.2rem;
+}
+
+.option input[type="file"] {
+  margin-bottom: 15px;
+  padding: 10px;
+  border: 2px solid #e2e8f0;
+  border-radius: 8px;
+  width: 100%;
+  background: white;
+}
+
+.option button {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.option button:disabled {
+  background: #a0aec0;
+  cursor: not-allowed;
+}
+
+/* Spinner Styles */
+.spinner {
+  margin-top: 20px;
+  padding: 20px;
+  background: rgba(102, 126, 234, 0.1);
+  border-radius: 10px;
+  color: #667eea;
+  font-weight: 600;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+/* Finalizer Chat Styles */
+.finalizer-chat h2 {
+  color: #2d3748;
+  text-align: center;
+  margin-bottom: 20px;
+  font-size: 1.5rem;
+}
+
+/* Resume Processing Result Styles */
+.resume-result {
+  text-align: center;
+  padding: 40px 20px;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 20px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  max-width: 700px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.resume-result h1 {
+  color: #2d3748;
+  margin-bottom: 30px;
+  font-size: 2.2rem;
+}
+
+.resume-result h2 {
+  color: #2d3748;
+  margin-bottom: 20px;
+  font-size: 1.5rem;
+}
+
+.success-message {
+  background: rgba(40, 167, 69, 0.1);
+  border: 2px solid #28a745;
+  border-radius: 15px;
+  padding: 30px;
+  margin: 20px 0;
+}
+
+.partial-result {
+  background: rgba(255, 193, 7, 0.1);
+  border: 2px solid #ffc107;
+  border-radius: 15px;
+  padding: 30px;
+  margin: 20px 0;
+}
+
+.extraction-summary {
+  display: flex;
+  justify-content: space-around;
+  margin: 30px 0;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.extracted-info, .missing-info {
+  flex: 1;
+  min-width: 200px;
+  text-align: left;
+}
+
+.extracted-info h3 {
+  color: #28a745;
+}
+
+.missing-info h3 {
+  color: #dc3545;
+}
+
+.extracted-info ul, .missing-info ul {
+  list-style-type: none;
+  padding: 0;
+}
+
+.extracted-info li, .missing-info li {
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.warning-message {
+  background: rgba(255, 193, 7, 0.2);
+  border-left: 4px solid #ffc107;
+  padding: 20px;
+  margin: 20px 0;
+  text-align: left;
+}
+
+.warning-message p {
+  margin: 0;
+  color: #856404;
+}
+
+.options {
+  display: flex;
+  gap: 20px;
+  justify-content: center;
+  margin-top: 30px;
+  flex-wrap: wrap;
+}
+
+.proceed-btn {
+  background: linear-gradient(135deg, #28a745 0%, #218838 100%);
+}
+
+.proceed-btn:hover {
+  background: linear-gradient(135deg, #218838 0%, #1e7e34 100%);
+}
+
+.finalize-btn {
+  background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
+}
+
+.finalize-btn:hover {
+  background: linear-gradient(135deg, #0056b3 0%, #004085 100%);
+}
