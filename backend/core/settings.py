@@ -8,23 +8,27 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class AppSettings(BaseSettings):
+class CORSSettings(BaseSettings):
     """
-    Application settings for server configuration.
+    FastAPI CORS settings.
 
     Attributes:
-        port (int): Port for the FastAPI application server.
-        cors_origins (list[str]): List of allowed CORS origins.
+        origins (list[str]): List of allowed CORS origins.
+        allow_credentials (bool): Whether to allow credentials in CORS.
+        allow_methods (list[str]): List of allowed HTTP methods for CORS.
+        allow_headers (list[str]): List of allowed HTTP headers for CORS.
     """
 
-    port: int = 8000
-    cors_origins: list[str] = ["http://localhost:3000", "http://localhost:3001", "http://localhost:5173"]
+    origins: list[str] = Field(default=["http://localhost:7777", "http://localhost:5173"])
+    allow_credentials: bool = True
+    allow_methods: list[str] = Field(default=["*"])
+    allow_headers: list[str] = Field(default=["*"])
 
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
         case_sensitive=False,
-        env_prefix="APP_",
+        env_prefix="CORS_",
         extra="ignore",
     )
 
@@ -254,7 +258,7 @@ class Settings(BaseSettings):
     Main settings class that holds all application settings.
 
     Attributes:
-        app (AppSettings): Instance of AppSettings containing application server settings.
+        app (CorsSettings): Instance of CorsSettings containing application server settings.
         yandex_gpt (YandexGPTSettings): Instance of YandexGPTSettings containing
             Yandex GPT API settings.
         yandex_embedder (YandexEmbedderSettings): Instance of YandexEmbedderSettings
@@ -268,7 +272,7 @@ class Settings(BaseSettings):
             LanggraphCheckpointerSettings containing LangGraph Checkpointer settings.
     """
 
-    app: AppSettings = AppSettings()
+    cors: CORSSettings = CORSSettings()
     yandex_gpt: YandexGPTSettings = YandexGPTSettings()
     yandex_embedder: YandexEmbedderSettings = YandexEmbedderSettings()
     langfuse: LangfuseSettings = LangfuseSettings()
