@@ -67,7 +67,6 @@ export const useChat = () => {
             try {
               const event = JSON.parse(line);
               const message = event.message;
-              const metadata = event.metadata;
 
               if (message.type === 'AIMessageChunk') {
                 if (message.tool_calls && message.tool_calls.length > 0) {
