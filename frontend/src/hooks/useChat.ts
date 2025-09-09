@@ -102,6 +102,9 @@ export const useChat = (endpoint: string = '/chat_base_agent') => {
                     setCurrentMessageId(null);
                   }
                 }
+              } else if (message.type === 'ai') {
+                // Handle complete AI messages
+                setMessages(prev => [...prev, { type: 'ai', content: message.content, id: message.id }]);
               } else if (message.type === 'tool') {
                 setMessages(prev => [...prev, { type: 'tool_result', content: `Tool Result: ${message.content}`, id: message.id }]);
               }

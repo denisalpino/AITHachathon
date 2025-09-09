@@ -19,6 +19,12 @@ from langfuse._client.client import Langfuse
 from langfuse.langchain import CallbackHandler
 from langgraph.checkpoint.postgres.aio import AsyncConnectionPool, AsyncPostgresSaver
 from langgraph.prebuilt import create_react_agent
+from langgraph_supervisor import create_supervisor
+from ai.agents.user_profile_updater import user_profile_updater_agent
+from ai.agents.user_questionnaire_agent import user_questionnaire_agent_prompt_template
+from ai.llm import llm
+from models.user_profile import UserProfile
+from ai.state.start_questionnaire_state import StartQuestionnaireState
 
 # Add parent directory to sys.path for local imports
 sys.path.insert(0, "..")
@@ -94,6 +100,16 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             checkpointer=postgres_saver,  # Enables memory across interactions
         )
 
+        app.state.questionnaire_finalizer_agent = create_supervisor(
+            model=llm,
+            agents=[user_profile_updater_agent],
+            prompt=user_questionnaire_agent_prompt_template,
+            state_schema=StartQuestionnaireState,
+            add_handoff_messages=False,
+        ).compile(
+            checkpointer=postgres_saver,
+        )
+
         # Finalize startup
         await app.state.logger.info("Application startup complete!")
         yield
@@ -160,7 +176,14 @@ async def chat_start_questionnaire_finalizer(message: str, thread_id: str, user_
     await logger.info(f"Received questionnaire finalizer chat message: {message}")
 
     # Prepare inputs and configuration for the agent call
-    inputs = {"messages": [{"role": "user", "content": message}]}
+    inputs = {
+        "messages": [{"role": "user", "content": message}],
+        "user_profile": {
+            "soft_skills": [],
+            "hard_skills": [],
+            "tools": [],
+        },
+    }
     config = {
         "configurable": {"thread_id": thread_id, "user_id": user_id},
         "callbacks": [app.state.langfuse_callback_handler],
@@ -174,12 +197,17 @@ async def chat_start_questionnaire_finalizer(message: str, thread_id: str, user_
 
     async def generate():
         # Stream events from the agent call
-        async for event in app.state.base_agent.astream(
+        async for event in app.state.questionnaire_finalizer_agent.astream(
             inputs,
+            context={"user_profile": {
+                "soft_skills": [],
+                "hard_skills": [],
+                "tools": [],
+            }},
             config=config,
             stream_mode="messages",
         ):
-            await logger.debug(event)
+            await logger.info(event)
             # Serialize the event
             message_obj = event[0]
             metadata = event[1]

@@ -12,6 +12,7 @@ dependencies = [
     "langfuse>=3.3.4",
     "langgraph>=0.6.6",
     "langgraph-checkpoint-postgres>=2.0.23",
+    "langgraph-supervisor>=0.0.29",
     "mem0ai>=0.1.116",
     "psycopg>=3.2.9",
     "pydantic-settings>=2.10.1",
