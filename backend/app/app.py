@@ -25,6 +25,7 @@ from ai.agents.user_questionnaire_agent import user_questionnaire_agent_prompt_t
 from ai.llm import llm
 from models.user_profile import UserProfile
 from ai.state.start_questionnaire_state import StartQuestionnaireState
+from database import create_tables, init_user_if_not_exists
 
 # Add parent directory to sys.path for local imports
 sys.path.insert(0, "..")
@@ -55,6 +56,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     # Startup
     await app.state.logger.info("Starting up application...")
+
+    # Initialize database tables
+    await app.state.logger.info("Creating database tables...")
+    create_tables()
+    await app.state.logger.info("Database tables created successfully")
 
     # Initialize LangFuse for tracing and monitoring
     await app.state.logger.info("Initializing LangFuse client for tracing...")
@@ -106,6 +112,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             prompt=user_questionnaire_agent_prompt_template,
             state_schema=StartQuestionnaireState,
             add_handoff_messages=False,
+            output_mode="last_message"
         ).compile(
             checkpointer=postgres_saver,
         )
@@ -175,6 +182,17 @@ async def chat_start_questionnaire_finalizer(message: str, thread_id: str, user_
     logger = app.state.logger
     await logger.info(f"Received questionnaire finalizer chat message: {message}")
 
+    # Initialize user if not exists
+    try:
+        from database import SessionLocal
+        db = SessionLocal()
+        try:
+            init_user_if_not_exists(db, user_id)
+        finally:
+            db.close()
+    except Exception as e:
+        await logger.error(f"Error initializing user: {str(e)}")
+
     # Prepare inputs and configuration for the agent call
     inputs = {
         "messages": [{"role": "user", "content": message}],
@@ -183,6 +201,7 @@ async def chat_start_questionnaire_finalizer(message: str, thread_id: str, user_
             "hard_skills": [],
             "tools": [],
         },
+        "user_id": user_id,  # Pass user_id to the agent context
     }
     config = {
         "configurable": {"thread_id": thread_id, "user_id": user_id},
@@ -199,11 +218,14 @@ async def chat_start_questionnaire_finalizer(message: str, thread_id: str, user_
         # Stream events from the agent call
         async for event in app.state.questionnaire_finalizer_agent.astream(
             inputs,
-            context={"user_profile": {
-                "soft_skills": [],
-                "hard_skills": [],
-                "tools": [],
-            }},
+            context={
+                "user_profile": {
+                    "soft_skills": [],
+                    "hard_skills": [],
+                    "tools": [],
+                },
+                "user_id": user_id  # Pass user_id in context
+            },
             config=config,
             stream_mode="messages",
         ):
@@ -252,6 +274,85 @@ async def process_resume(resume: UploadFile = File(...)):
     except Exception as e:
         await logger.error(f"Error processing resume: {str(e)}")
         return {"error": "Failed to process resume", "extractedFields": [], "missingFields": ["all"], "isFull": False}
+
+
+@app.post("/init_user")
+async def init_user(user_id: str):
+    """Initialize a user if they don't exist."""
+    logger = app.state.logger
+    await logger.info(f"Initializing user: {user_id}")
+
+    try:
+        from database import SessionLocal
+        db = SessionLocal()
+        try:
+            user = init_user_if_not_exists(db, user_id)
+            return {"success": True, "user_id": user.user_id, "message": "User initialized successfully"}
+        finally:
+            db.close()
+    except Exception as e:
+        await logger.error(f"Error initializing user: {str(e)}")
+        return {"success": False, "error": str(e)}
+
+
+@app.get("/user_profile/{user_id}")
+async def get_user_profile(user_id: str):
+    """Get user profile by user_id."""
+    logger = app.state.logger
+    await logger.info(f"Getting user profile for: {user_id}")
+
+    try:
+        from database import SessionLocal, get_or_create_user_profile
+        db = SessionLocal()
+        try:
+            profile = get_or_create_user_profile(db, user_id)
+
+            # Convert to dict for response
+            profile_data = {
+                "user_id": user_id,
+                "hard_skills": [{"name": skill.name} for skill in profile.hard_skills],
+                "soft_skills": [{"name": skill.name} for skill in profile.soft_skills],
+                "tools": [{"name": tool.name} for tool in profile.tools],
+                "achievements": [{"title": ach.title, "description": ach.description} for ach in profile.achievements],
+                "education": [{
+                    "institution": edu.institution,
+                    "program": edu.program,
+                    "level": edu.level,
+                    "start_date": edu.start_date,
+                    "end_date": edu.end_date,
+                    "gpa": edu.gpa,
+                    "key_subjects": edu.key_subjects
+                } for edu in profile.educations],
+                "portfolio": [{
+                    "name": proj.name,
+                    "description": proj.description,
+                    "responsibilities": proj.responsibilities,
+                    "results": proj.results,
+                    "grade": proj.grade,
+                    "start_date": proj.start_date,
+                    "end_date": proj.end_date,
+                    "format": proj.format
+                } for proj in profile.projects],
+                "experience": [{
+                    "company": job.company,
+                    "position": job.position,
+                    "responsibilities": job.responsibilities,
+                    "results": job.results,
+                    "grade": job.grade,
+                    "start_date": job.start_date,
+                    "end_date": job.end_date,
+                    "format": job.format,
+                    "country": job.country,
+                    "city": job.city
+                } for job in profile.jobs]
+            }
+
+            return {"success": True, "profile": profile_data}
+        finally:
+            db.close()
+    except Exception as e:
+        await logger.error(f"Error getting user profile: {str(e)}")
+        return {"success": False, "error": str(e)}
 
 
 @app.get("/")
