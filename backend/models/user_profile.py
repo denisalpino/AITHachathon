@@ -17,7 +17,7 @@ class Tool(BaseModel):
 class Skills(BaseModel):
     soft_skills: list[SoftSkill] = Field(..., description="Список софт-скиллов")
     hard_skills: list[HardSkill] = Field(..., description="Список хард-скиллов")
-    tools:       list[HardSkill] = Field(..., description="Список инструментов")
+    tools:       list[Tool]      = Field(..., description="Список инструментов")
 
 class EducationLevel(str, Enum):
     BACHALOR = "Бакалавриат"
@@ -33,12 +33,12 @@ class EducationLevel(str, Enum):
     SEMINARS = "Семинары"
 
 class Education(BaseModel):
-    institution: str                     = Field(..., description="Название учебного заведения")
-    program:     str                     = Field(..., description="Название программы обучения")
-    level:       EducationLevel          = Field(..., description="Название учебного заведения (например, ВШМ СПбГУ)")
-    start_date:  str | None              = Field(..., description="Дата начала обучения (формат: YYYY-mm-dd)")
-    end_date:    str | None              = Field(..., description="Дата окончания обучения (формат: YYYY-mm-dd)")
-    gpa:         float | None            = Field(..., description="Средний балл за период обучения")
+    institution:  str                    = Field(..., description="Название учебного заведения")
+    program:      str                    = Field(..., description="Название программы обучения")
+    level:        EducationLevel         = Field(..., description="Название учебного заведения (например, ВШМ СПбГУ)")
+    start_date:   str | None             = Field(..., description="Дата начала обучения (формат: YYYY-mm-dd)")
+    end_date:     str | None             = Field(..., description="Дата окончания обучения (формат: YYYY-mm-dd)")
+    gpa:          float | None           = Field(..., description="Средний балл за период обучения")
     key_subjects: list[str] | None       = Field(..., description="Ключевые дисциплины")
     hard_skills:  list[HardSkill] | None = Field(..., description="Полученные hard-скиллы")
     soft_skills:  list[SoftSkill] | None = Field(..., description="Полученные soft-скиллы")
@@ -71,8 +71,8 @@ class Job(BaseModel):
     hard_skills:      list[HardSkill] | None = Field(..., description="Полученные hard-скиллы")
     soft_skills:      list[SoftSkill] | None = Field(..., description="Полученные soft-скиллы")
     tools:            list[Tool] | None      = Field(..., description="Изученные инструменты")
-    country:          list[Tool] | None      = Field(..., description="Страна пребывания во время работы или страна регистрации компании")
-    city:             list[Tool] | None      = Field(..., description="Город пребывания во время работы")
+    country:          str | None             = Field(..., description="Страна пребывания во время работы или страна регистрации компании")
+    city:             str | None             = Field(..., description="Город пребывания во время работы")
 
 
 class Project(BaseModel):
@@ -87,9 +87,6 @@ class Project(BaseModel):
     hard_skills:      list[HardSkill] | None = Field(..., description="Полученные hard-скиллы")
     soft_skills:      list[SoftSkill] | None = Field(..., description="Полученные soft-скиллы")
     tools:            list[Tool] | None      = Field(..., description="Изученные инструменты")
-    country:          list[Tool] | None      = Field(..., description="Страна пребывания во время работы или страна регистрации компании")
-    city:             list[Tool] | None      = Field(..., description="Город пребывания во время работы")
-
 
 class Achievement(BaseModel):
     title:       str = Field(..., description="Название достижения")
@@ -99,7 +96,7 @@ class Achievement(BaseModel):
 class UserProfile(BaseModel):
     soft_skills:  list[SoftSkill]   = Field(..., description="Список софт-скиллов")
     hard_skills:  list[HardSkill]   = Field(..., description="Список хард-скиллов")
-    tools:        list[HardSkill]   = Field(..., description="Список инструментов")
+    tools:        list[Tool]        = Field(..., description="Список инструментов")
     achievements: list[Achievement] = Field(..., description="Список достижений")
     education:    list[Education]   = Field(..., description="Список образовательного опыта")
     portfolio:    list[Project]     = Field(..., description="Портфолио проектов")
