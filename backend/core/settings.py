@@ -248,7 +248,46 @@ class LanggraphCheckpointerSettings(BaseSettings):
 
         Returns:
             str: The connection string in the format postgresql://user:password@host:port/database
-                 This connects to the shared PostgreSQL container hosting multiple databases.
+                  This connects to the shared PostgreSQL container hosting multiple databases.
+        """
+        return f"postgresql://{self.postgres_user}:{self.postgres_password}@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+
+
+class UserDatabaseSettings(BaseSettings):
+    """
+    Settings for User Database integration with PostgreSQL.
+
+    This configuration enables user profile data persistence by storing user
+    profiles and related data in a PostgreSQL database.
+
+    Attributes:
+        postgres_db (str): Postgres database name for user data.
+        postgres_user (str): PostgreSQL username.
+        postgres_password (str): PostgreSQL password.
+        postgres_host (str): PostgreSQL host address.
+        postgres_port (int): PostgreSQL port number.
+    """
+
+    postgres_db: str = Field(alias="USER_POSTGRES_DB", default="user_data")
+    postgres_user: str = Field(alias="POSTGRES_USER", default="postgres")
+    postgres_password: str = Field(alias="POSTGRES_PASSWORD", default="password")
+    postgres_host: str = Field(alias="POSTGRES_HOST", default="localhost")
+    postgres_port: int = Field(alias="POSTGRES_PORT", default=5433)
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        validate_by_alias=True,
+    )
+
+    @property
+    def postgres_connection_string(self) -> str:
+        """
+        Get the PostgreSQL connection string for user database.
+
+        Returns:
+            str: The connection string in the format postgresql://user:password@host:port/database
         """
         return f"postgresql://{self.postgres_user}:{self.postgres_password}@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
 
@@ -270,6 +309,8 @@ class Settings(BaseSettings):
         mem0 (Mem0Settings): Instance of Mem0Settings containing Mem0 settings.
         langgraph_checkpointer (LanggraphCheckpointerSettings): Instance of
             LanggraphCheckpointerSettings containing LangGraph Checkpointer settings.
+        user_database (UserDatabaseSettings): Instance of UserDatabaseSettings containing
+            user database settings.
     """
 
     cors: CORSSettings = CORSSettings()
@@ -280,6 +321,7 @@ class Settings(BaseSettings):
     neo4j: Neo4jSettings = Neo4jSettings()
     mem0: Mem0Settings = Mem0Settings()
     langgraph_checkpointer: LanggraphCheckpointerSettings = LanggraphCheckpointerSettings()
+    user_database: UserDatabaseSettings = UserDatabaseSettings()
 
 
 # Singleton instance of Settings
