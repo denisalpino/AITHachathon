@@ -4,7 +4,7 @@ services:
     container_name: vllm-server
     runtime: nvidia
     ports:
-      - "8000:8000"
+      - "${VLLM_PORT:-8000}:8000"
     deploy:
       resources:
         reservations:
@@ -13,18 +13,18 @@ services:
               count: all
               capabilities: ["gpu", "utility", "compute"]
     ipc: host
-    environment:
+    # environment:
       # - VLLM_LOGGING_LEVEL=DEBUG # Раскомментировать для отладки
     command: > # как вариант, но в 6 VRAM не влазит, а для шаринга танцы с бубном нужны Qwen/Qwen3-8B-AWQ
-      --model JunHowie/Qwen3-4B-Instruct-2507-GPTQ-Int4
-      --served-model-name qwen3-4b-gptq
-      --tensor-parallel-size=1
-      --gpu-memory-utilization=0.83
-      --max-parallel-loading-workers=4
+      --model ${VLLM_MODEL:-JunHowie/Qwen3-4B-Instruct-2507-GPTQ-Int4}
+      --served-model-name ${VLLM_ALIAS:-qwen3-4b-gptq}
+      --tensor-parallel-size==${VLLM_TENSOR_PARALLEL:-1}
+      --gpu-memory-utilization=${VLLM_GPU_UTILIZATION:-0.83}
+      --max-parallel-loading-workers=${VLLM_MAX_WORKERS:-4}
       --disable-log-stats
-      --max-model-len=5120
-      --max-num-seqs=256
-      --host=0.0.0.0
+      --max-model-len ${VLLM_KV_CAHCE_CONTEXT:-5120}
+      --max-num-seqs ${VLLM_MAX_QUEUE:-256}
+      --host ${VLLM_HOST:-0.0.0.0}
       --no-enforce-eager
     volumes:
       - vllm-models:/root/.cache/huggingface  # Для кэширования моделей
