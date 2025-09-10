@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>My Roadmap</title>
+    <style>
+        :root {
+            --bg-color: #1a1a1a;
+            --panel-bg: #2d2d2d;
+            --text-color: #e6e6e6;
+            --accent-color: #4a90e2;
+            --border-color: #404040;
+            --hover-color: #3a3a3a;
+            --button-bg: #4a90e2;
+            --button-text: #ffffff;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: var(--panel-bg);
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--border-color);
+        }
+
+        h1 { color: var(--text-color); margin-top: 0; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; }
+
+        .btn {
+            display: inline-block;
+            padding: 12px 24px;
+            background: var(--button-bg);
+            color: var(--button-text);
+            text-decoration: none;
+            border-radius: 6px;
+            margin: 10px 0;
+            font-weight: 600;
+            transition: all 0.18s ease;
+            border: none;
+            cursor: pointer;
+        }
+
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,0.35); }
+
+        .features { margin: 30px 0; }
+        .features h2 { color: var(--accent-color); border-bottom: 1px solid var(--border-color); padding-bottom: 10px; }
+        .features ul { padding-left: 20px; }
+        .features li { margin: 15px 0; line-height: 1.6; }
+
+        .footer { margin-top: 30px; text-align: center; color: #888; font-size: 14px; }
+
+        /* Overlay (hidden initially) */
+        .overlay {
+            position: fixed;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            pointer-events: none;
+        }
+        .overlay.visible {
+            display: flex;
+            pointer-events: auto;
+        }
+        .overlay-bg {
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0.55);
+            opacity: 0;
+            transition: opacity 260ms ease;
+        }
+        .overlay.visible .overlay-bg {
+            opacity: 1;
+        }
+
+        /* Popup window - macOS style animation */
+        .popup {
+            position: relative;
+            width: 86vw;
+            max-width: 1300px;
+            height: 76vh;
+            background: var(--panel-bg);
+            border-radius: 12px;
+            box-shadow: 0 18px 60px rgba(0,0,0,0.6);
+            border: 2px solid var(--accent-color);
+            overflow: hidden;
+            transform: scale(0.9) translateY(20px);
+            opacity: 0;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275),
+                        opacity 0.3s ease,
+                        width 0.3s ease,
+                        height 0.3s ease,
+                        border-radius 0.3s ease;
+            z-index: 2010;
+            display: flex;
+            flex-direction: column;
+            pointer-events: auto;
+            will-change: transform, opacity;
+        }
+        .overlay.visible .popup {
+            transform: scale(1) translateY(0);
+            opacity: 1;
+        }
+
+        /* Minimized state (small pin) */
+        .popup.minimized {
+            width: 320px;
+            height: 56px;
+            border-radius: 12px;
+            transform-origin: right bottom;
+            display: flex;
+            align-items: center;
+            padding: 8px 12px;
+            gap: 10px;
+        }
+
+        /* Popup header (controls inside popup) */
+        .popup-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--border-color);
+            background: linear-gradient(0deg, rgba(255,255,255,0.01), transparent);
+            gap: 12px;
+        }
+        .popup-title { color: var(--text-color); font-size: 1.05rem; margin: 0; font-weight: 600; }
+
+        .popup-controls { display: flex; gap: 8px; align-items: center; }
+        .ctrl-btn {
+            background: transparent;
+            border: 1px solid rgba(255,255,255,0.06);
+            color: var(--text-color);
+            padding: 8px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 140ms ease, transform 120ms ease;
+        }
+        .ctrl-btn:hover { background: rgba(255,255,255,0.03); transform: translateY(-2px); }
+
+        .ctrl-icon { font-size: 14px; margin-right: 6px; }
+
+        /* popup body (svg area) */
+        .popup-body { flex: 1; display: flex; align-items: center; justify-content: center; padding: 12px; position: relative; overflow: hidden; }
+        .svg-wrapper { width: 100%; height: 100%; display:flex; justify-content:center; align-items:center; padding: 10px; }
+
+        /* zoom-info */
+        .zoom-info {
+            position: absolute; right: 14px; bottom: 14px;
+            background: rgba(0,0,0,0.6); color: #fff;
+            padding: 6px 10px; border-radius: 8px; font-size: 13px;
+        }
+
+        /* descriptions popup inside (separate small modal) */
+        .desc-modal {
+            position: fixed; left: 50%; top: 50%;
+            transform: translate(-50%, -50%) scale(0.9);
+            width: 46vw; max-width: 720px; max-height: 70vh;
+            background: var(--panel-bg); border-radius: 10px;
+            border: 2px solid var(--accent-color); padding: 16px;
+            z-index: 3000; display: none; overflow-y: auto;
+            box-shadow: 0 18px 80px rgba(0,0,0,0.7);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275),
+                        opacity 0.3s ease;
+            opacity: 0;
+        }
+        .desc-modal.open {
+            display: block;
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .desc-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+        .desc-title { color: var(--accent-color); margin:0; font-weight:700; }
+        .desc-content { color: var(--text-color); white-space: pre-wrap; }
+
+        /* SVG styling tweaks (inside popup only using descendant selector) */
+        .popup svg .edgePath path { stroke: #e6e6e6 !important; stroke-width: 1.2px !important; }
+        .popup svg marker path { fill: #e6e6e6 !important; }
+        .popup svg [data-node] text { fill: #0b1220 !important; font-weight: 500 !important; pointer-events: all !important; }
+        .popup svg [data-node] rect,
+        .popup svg [data-node] ellipse,
+        .popup svg [data-node] path,
+        .popup svg [data-node] polygon,
+        .popup svg [data-node] circle { pointer-events: all !important; cursor: pointer !important; }
+
+        /* Download button text style (we use text "Download") */
+        .ctrl-download { padding: 8px 12px; font-weight: 600; }
+
+        @media (max-width: 900px) {
+            .popup { width: 94vw; height: 82vh; }
+            .desc-modal { width: 86vw; max-height: 72vh; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>My Roadmap</h1>
+        <p>Инструмент для визуализации пути развития к желаемой профессиональной роли, посредством диаграммы Mermaid с поддержкой интерактивного масштабирования, панорамирования и просмотра информации о конкретных шагах.</p>
+
+        <button class="btn" id="open-diagram">Посмотреть пример диаграммы</button>
+
+        <div class="features">
+            <h2>Особенности:</h2>
+            <ul>
+                <li>Поддержка стилей Mermaid</li>
+                <li>Поддержка HTML-тегов (включая &lt;br&gt;)</li>
+                <li>Интерактивное масштабирование и панорамирование</li>
+                <li>Просмотр содержимого блоков</li>
+                <li>Экспорт в SVG</li>
+                <li>Темная тема с красивым оформлением</li>
+                <li>Адаптивный дизайн</li>
+            </ul>
+        </div>
+
+        <div class="footer">
+            <p>Использует Graphviz для рендеринга диаграмм</p>
+        </div>
+    </div>
+
+    <!-- overlay + popup -->
+    <div class="overlay" id="overlay" aria-hidden="true">
+        <div class="overlay-bg" id="overlay-bg" aria-hidden="true"></div>
+        <div class="popup" id="popup" role="dialog" aria-modal="true" aria-label="Диаграмма">
+            <div class="popup-header">
+                <div class="popup-title">Интерактивная диаграмма Mermaid</div>
+                <div class="popup-controls">
+                    <button class="ctrl-btn" id="zoom-in" title="Увеличить">＋</button>
+                    <button class="ctrl-btn" id="zoom-out" title="Уменьшить">−</button>
+                    <button class="ctrl-btn" id="reset" title="Сбросить">Reset</button>
+                    <!-- Download text button -->
+                    <button class="ctrl-btn ctrl-download" id="download" title="Download">Download</button>
+                    <button class="ctrl-btn" id="minimize" title="Свернуть">—</button>
+                    <button class="ctrl-btn" id="close" title="Закрыть">×</button>
+                </div>
+            </div>
+            <div class="popup-body">
+                <div class="svg-wrapper" id="svg-wrapper">
+                    <!-- svg content will be injected here -->
+                    <div style="color:#999">Загрузка диаграммы…</div>
+                </div>
+                <div class="zoom-info" id="zoom-info">100%</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- description modal -->
+    <div class="desc-modal" id="desc-modal" role="dialog" aria-modal="true">
+        <div class="desc-header">
+            <h3 class="desc-title" id="desc-title">Заголовок</h3>
+            <button class="ctrl-btn" id="desc-close">×</button>
+        </div>
+        <div class="desc-content" id="desc-content"></div>
+    </div>
+
+    <script>
+        const openBtn = document.getElementById('open-diagram');
+        const overlay = document.getElementById('overlay');
+        const overlayBg = document.getElementById('overlay-bg');
+        const popup = document.getElementById('popup');
+        const svgWrapper = document.getElementById('svg-wrapper');
+        const zoomInfo = document.getElementById('zoom-info');
+
+        const zoomInBtn = document.getElementById('zoom-in');
+        const zoomOutBtn = document.getElementById('zoom-out');
+        const resetBtn = document.getElementById('reset');
+        const downloadBtn = document.getElementById('download');
+        const minimizeBtn = document.getElementById('minimize');
+        const closeBtn = document.getElementById('close');
+
+        const descModal = document.getElementById('desc-modal');
+        const descTitle = document.getElementById('desc-title');
+        const descContent = document.getElementById('desc-content');
+        const descClose = document.getElementById('desc-close');
+
+        let svgElement = null;
+        let descriptions = {};
+        // transform state
+        let scale = 1;
+        let translate = { x: 0, y: 0 };
+        // pan state
+        let panning = false;
+        let startPan = { x: 0, y: 0 };
+        let startTranslate = { x: 0, y: 0 };
+        let isPopupOpen = false;
+
+        // helper: update zoom UI
+        function updateZoomInfo() {
+            zoomInfo.textContent = `${Math.round(scale * 100)}%`;
+        }
+
+        // fetch diagram data (svg + descriptions)
+        async function loadDiagramData() {
+            const resp = await fetch('/diagram_data');
+            if (!resp.ok) {
+                svgWrapper.innerHTML = '<div style="color:#f88">Ошибка загрузки диаграммы</div>';
+                return;
+            }
+            const data = await resp.json();
+            descriptions = data.descriptions || {};
+            svgWrapper.innerHTML = data.svg_content || '<div style="color:#f88">Пустой SVG</div>';
+            svgElement = svgWrapper.querySelector('svg');
+            if (svgElement) {
+                // remove width/height attributes to be responsive if present
+                svgElement.removeAttribute('width');
+                svgElement.removeAttribute('height');
+                initializeSvgInteraction();
+            }
+        }
+
+        // compute transform (translateX, translateY, scale) to map popup -> button
+        function computeTransformPopupToButton(buttonRect, popupRect) {
+            const btnCenterX = buttonRect.left + buttonRect.width / 2;
+            const btnCenterY = buttonRect.top + buttonRect.height / 2;
+            const popCenterX = popupRect.left + popupRect.width / 2;
+            const popCenterY = popupRect.top + popupRect.height / 2;
+
+            // best uniform scale to preserve aspect ratio
+            const scaleX = buttonRect.width / popupRect.width;
+            const scaleY = buttonRect.height / popupRect.height;
+            const scale = Math.min(scaleX, scaleY, 1); // don't upscale (cap at 1)
+
+            const translateX = btnCenterX - popCenterX;
+            const translateY = btnCenterY - popCenterY;
+            return { translateX, translateY, scale };
+        }
+
+        // open popup with animation from the button
+        async function openPopup() {
+            if (isPopupOpen) return;
+            isPopupOpen = true;
+
+            // ensure overlay is visible (so popup is in DOM and we can measure)
+            overlay.classList.add('visible');
+            overlay.setAttribute('aria-hidden', 'false');
+            popup.classList.remove('minimized');
+
+            // lazy load SVG only on first open
+            if (!svgElement) {
+                await loadDiagramData();
+                centerDiagram();
+            }
+
+            // animate from button -> popup
+            const btnRect = openBtn.getBoundingClientRect();
+            const popupRect = popup.getBoundingClientRect();
+
+            // if button isn't visible (e.g. scrolled away), fallback to default
+            if (btnRect.width === 0 || btnRect.height === 0) {
+                // just show popup normally (CSS handles initial animation)
+                popup.style.transition = ''; // use CSS defaults
+                popup.style.transform = ''; // reset any inline transform
+                popup.style.opacity = '1';
+                return;
+            }
+
+            const t = computeTransformPopupToButton(btnRect, popupRect);
+
+            // prepare initial state: jump popup to button's position/size (no transition)
+            popup.style.transition = 'none';
+            popup.style.transformOrigin = 'center';
+            popup.style.transform = `translate(${t.translateX}px, ${t.translateY}px) scale(${t.scale})`;
+            popup.style.opacity = '0';
+
+            // force reflow so the initial transform is applied
+            void popup.offsetWidth;
+
+            // then animate to final state
+            popup.style.transition = 'transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s ease';
+            popup.style.transform = 'translate(0px, 0px) scale(1)';
+            popup.style.opacity = '1';
+
+            // cleanup after transition
+            const cleanup = () => {
+                popup.style.transition = '';
+                popup.style.transform = '';
+                popup.removeEventListener('transitionend', cleanup);
+            };
+            popup.addEventListener('transitionend', cleanup);
+        }
+
+        // close popup with reverse animation to the button
+        function closePopup() {
+            isPopupOpen = false;
+
+            // if popup is minimized or button not visible, just hide
+            const btnRect = openBtn.getBoundingClientRect();
+            const popupRect = popup.getBoundingClientRect();
+
+            if (btnRect.width === 0 || btnRect.height === 0) {
+                overlay.classList.remove('visible');
+                overlay.setAttribute('aria-hidden', 'true');
+                return;
+            }
+
+            const t = computeTransformPopupToButton(btnRect, popupRect);
+
+            // animate popup -> button
+            popup.style.transition = 'transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.2s ease';
+            popup.style.transformOrigin = 'center';
+            // set target transform (towards button)
+            popup.style.transform = `translate(${t.translateX}px, ${t.translateY}px) scale(${t.scale})`;
+            popup.style.opacity = '0';
+
+            // after transition end hide overlay and reset
+            const onEnd = (ev) => {
+                if (ev.propertyName !== 'transform' && ev.propertyName !== 'opacity') return;
+                overlay.classList.remove('visible');
+                overlay.setAttribute('aria-hidden', 'true');
+                // clear inline styles so future opens start from CSS default
+                popup.style.transition = '';
+                popup.style.transform = '';
+                popup.style.opacity = '';
+                popup.removeEventListener('transitionend', onEnd);
+            };
+            popup.addEventListener('transitionend', onEnd);
+        }
+
+        // minimize / restore
+        function toggleMinimize() {
+            popup.classList.toggle('minimized');
+        }
+
+        // center and reset transforms
+        function centerDiagram() {
+            scale = 1;
+            translate = { x: 0, y: 0 };
+            if (svgElement) applyTransform();
+            updateZoomInfo();
+        }
+
+        // apply transform to svgElement
+        function applyTransform() {
+            if (!svgElement) return;
+            svgElement.style.transition = 'transform 0ms';
+            svgElement.style.transform = `translate(${translate.x}px, ${translate.y}px) scale(${scale})`;
+            svgElement.style.transformOrigin = '0 0';
+        }
+
+        // wheel zoom relative to cursor
+        function onWheelZoom(e) {
+            if (!svgElement) return;
+            e.preventDefault();
+            const rect = svgWrapper.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left; // px within wrapper
+            const mouseY = e.clientY - rect.top;
+
+            // point in SVG coordinates before scaling
+            const pointX = (mouseX - translate.x) / scale;
+            const pointY = (mouseY - translate.y) / scale;
+
+            const delta = -e.deltaY;
+            const factor = delta > 0 ? 1.12 : 0.9;
+
+            const newScale = Math.max(0.2, Math.min(6, scale * factor));
+
+            // update translate so that (pointX, pointY) stays under cursor
+            translate.x = mouseX - pointX * newScale;
+            translate.y = mouseY - pointY * newScale;
+            scale = newScale;
+
+            applyTransform();
+            updateZoomInfo();
+        }
+
+        // zoom via buttons (centered at wrapper center)
+        function zoomBy(factor) {
+            if (!svgElement) return;
+            const rect = svgWrapper.getBoundingClientRect();
+            const centerX = rect.width / 2;
+            const centerY = rect.height / 2;
+            const pointX = (centerX - translate.x) / scale;
+            const pointY = (centerY - translate.y) / scale;
+
+            const newScale = Math.max(0.2, Math.min(6, scale * factor));
+            translate.x = centerX - pointX * newScale;
+            translate.y = centerY - pointY * newScale;
+            scale = newScale;
+            applyTransform();
+            updateZoomInfo();
+        }
+
+        // pan handlers (mouse)
+        function onPointerDown(e) {
+            if (!svgElement) return;
+            // start panning for left button (primary)
+            if (e.button !== undefined && e.button !== 0) return;
+            panning = true;
+            startPan = { x: e.clientX, y: e.clientY };
+            startTranslate = { ...translate };
+            svgWrapper.style.cursor = 'grabbing';
+            e.preventDefault();
+        }
+        function onPointerMove(e) {
+            if (!panning) return;
+            const dx = (e.clientX - startPan.x);
+            const dy = (e.clientY - startPan.y);
+            translate.x = startTranslate.x + dx;
+            translate.y = startTranslate.y + dy;
+            applyTransform();
+        }
+        function onPointerUp(e) {
+            panning = false;
+            svgWrapper.style.cursor = 'default';
+        }
+
+        // initialize svg interactions: clicks for nodes, wheel/pan etc.
+        function initializeSvgInteraction() {
+            if (!svgElement) return;
+            // ensure pointer events on children
+            svgElement.style.touchAction = 'none';
+
+            // handle clicks: find nearest [data-node]
+            svgElement.addEventListener('click', function (e) {
+                const node = e.target.closest && e.target.closest('[data-node]');
+                if (node) {
+                    const id = node.getAttribute('data-node');
+                    if (id && descriptions[id]) {
+                        descTitle.textContent = descriptions[id].title || id;
+                        descContent.textContent = descriptions[id].content || '';
+                        descModal.classList.add('open');
+                    } else if (id) {
+                        descTitle.textContent = id;
+                        descContent.textContent = 'Описание не найдено';
+                        descModal.classList.add('open');
+                    }
+                    e.stopPropagation();
+                }
+            });
+
+            // wheel zoom
+            svgWrapper.addEventListener('wheel', onWheelZoom, { passive: false });
+
+            // pan via mouse
+            svgWrapper.addEventListener('mousedown', onPointerDown);
+            window.addEventListener('mousemove', onPointerMove);
+            window.addEventListener('mouseup', onPointerUp);
+
+            // touch pinch/drag support
+            let lastTouchDist = null;
+            svgWrapper.addEventListener('touchstart', (ev) => {
+                if (ev.touches.length === 1) {
+                    panning = true;
+                    startPan = { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
+                    startTranslate = { ...translate };
+                } else if (ev.touches.length === 2) {
+                    lastTouchDist = Math.hypot(ev.touches[0].clientX - ev.touches[1].clientX, ev.touches[0].clientY - ev.touches[1].clientY);
+                }
+            }, { passive: true });
+
+            svgWrapper.addEventListener('touchmove', (ev) => {
+                if (ev.touches.length === 1 && panning) {
+                    const dx = ev.touches[0].clientX - startPan.x;
+                    const dy = ev.touches[0].clientY - startPan.y;
+                    translate.x = startTranslate.x + dx;
+                    translate.y = startTranslate.y + dy;
+                    applyTransform();
+                } else if (ev.touches.length === 2) {
+                    const dist = Math.hypot(ev.touches[0].clientX - ev.touches[1].clientX, ev.touches[0].clientY - ev.touches[1].clientY);
+                    if (lastTouchDist) {
+                        const factor = dist / lastTouchDist;
+                        // zoom around midpoint
+                        const rect = svgWrapper.getBoundingClientRect();
+                        const mx = (ev.touches[0].clientX + ev.touches[1].clientX) / 2 - rect.left;
+                        const my = (ev.touches[0].clientY + ev.touches[1].clientY) / 2 - rect.top;
+                        const pointX = (mx - translate.x) / scale;
+                        const pointY = (my - translate.y) / scale;
+                        const newScale = Math.max(0.2, Math.min(6, scale * factor));
+                        translate.x = mx - pointX * newScale;
+                        translate.y = my - pointY * newScale;
+                        scale = newScale;
+                        applyTransform();
+                        updateZoomInfo();
+                    }
+                    lastTouchDist = dist;
+                }
+                ev.preventDefault && ev.preventDefault();
+            }, { passive: false });
+
+            svgWrapper.addEventListener('touchend', () => {
+                panning = false;
+                lastTouchDist = null;
+            });
+        }
+
+        // controls bindings
+        openBtn.addEventListener('click', () => openPopup());
+        closeBtn.addEventListener('click', () => closePopup());
+        minimizeBtn.addEventListener('click', () => toggleMinimize());
+
+        zoomInBtn.addEventListener('click', () => zoomBy(1.15));
+        zoomOutBtn.addEventListener('click', () => zoomBy(0.85));
+        resetBtn.addEventListener('click', () => centerDiagram());
+        downloadBtn.addEventListener('click', () => {
+            if (!svgElement) return;
+            const svgData = new XMLSerializer().serializeToString(svgElement);
+            const blob = new Blob([svgData], { type: 'image/svg+xml' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'diagram.svg';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        });
+
+        // desc modal close
+        descClose.addEventListener('click', () => descModal.classList.remove('open'));
+
+        // Close description when clicking outside
+        overlayBg.addEventListener('click', (e) => {
+            if (e.target === overlayBg && descModal.classList.contains('open')) {
+                descModal.classList.remove('open');
+            }
+        });
+
+        // ESC handling
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (descModal.classList.contains('open')) {
+                    descModal.classList.remove('open');
+                } else if (isPopupOpen) {
+                    closePopup();
+                }
+            }
+        });
+
+        // click on minimized popup expands it
+        popup.addEventListener('click', (e) => {
+            if (popup.classList.contains('minimized')) {
+                popup.classList.remove('minimized');
+            }
+        });
+
+        // On resize we might want to adjust transform to remain reasonable
+        window.addEventListener('resize', () => {
+            // optional: keep popup visible, recompute if necessary (omitted for brevity)
+        });
+    </script>
+</body>
+</html>
