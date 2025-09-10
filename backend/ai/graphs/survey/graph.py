@@ -1,97 +1,119 @@
-from langgraph.graph import StateGraph, END
+# survey_graph.py
+from typing import Annotated, TypedDict, List, Literal
+
+from pydantic import ValidationError
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-from langfuse.langchain import CallbackHandler
-from ai.agents.base import BaseAgent
-from langchain_openai import ChatOpenAI
+from langgraph.graph import StateGraph, START, END
+from langgraph.graph.message import add_messages
+from langchain_core.messages import BaseMessage, AIMessage, HumanMessage
+
+# from your_project.models import DraftUserProfile
+# from your_project.agents import InterviewerAgent, ExtractorAgent
+# from your_project.mcp_tools import ProfileToolsClient  # Клиент для MCP-сервера
 
 
-class SurveyGraph:
-    def __init__(self):
-        self.graph = None
-        self.checkpointer = None
+class SurveyState(TypedDict):
+    messages: Annotated[List[BaseMessage], add_messages]          # messages from dialogue
+    draft_profile: DraftUserProfile                               # current draft profile
+    session_id: str                                               # session ID for checkpointing
+    next: Literal["interview", "extract", "validate", "finalize"] # The next action
 
-    async def initialize(self):
-        # Инициализация агентов
-        self.interviewer = await BaseAgent.create(
-            agent_name="interviewer",
-            llm_wrapper=ChatOpenAI,
-            mode="chat",
-            output_type="pydantic",
-            schema=InterviewerDecision,
-            schema_extraction="native"
-        )
 
-        self.extractor = await BaseAgent.create(
-            agent_name="extractor",
-            llm_wrapper=ChatOpenAI,
-            mode="completion",
-            output_type="pydantic",
-            schema=UserProfile,
-            schema_extraction="native"
-        )
+def create_survey_graph(
+    interviewer_agent: InterviewerAgent,
+    extractor_agent: ExtractorAgent,
+    mcp_tools_client: ProfileToolsClient,
+    checkpointer: AsyncPostgresSaver
+):
+    builder = StateGraph(SurveyState, context_schema=SurveyConfig)
 
-        # Настройка чекпоинтера
-        self.checkpointer = AsyncPostgresSaver(
-            conninfo=settings.langgraph_checkpointer.postgres_connection_string
-        )
-
-        # Построение графа
-        builder = StateGraph(GraphState)
-        builder.add_node("interview", self.interview_node)
-        builder.add_node("extract", self.extract_node)
-        builder.add_conditional_edges("interview", self.decide_next_after_interview)
-        builder.add_conditional_edges("extract", self.decide_next_after_extract)
-        builder.set_entry_point("interview")
-
-        self.graph = builder.compile(checkpointer=self.checkpointer)
-
-    async def interview_node(self, state: GraphState):
-        # Вызов интервьюера
-        decision = await self.interviewer.ainvoke(
+    async def interview_node(state: SurveyState):
+        """Узел интервьюера: решает, какой вопрос задать."""
+        # Агент интервьюера анализирует текущий профиль и историю сообщений
+        # и решает, какой вопрос задать дальше или завершить.
+        decision = await interviewer_agent.ainvoke(
             state["messages"],
-            placeholders={"profile": state["profile"].model_dump_json()}
+            {"draft_profile": state["draft_profile"].model_dump_json()}
         )
+        new_message = AIMessage(content=decision.question)
 
         return {
-            "messages": [AIMessage(content=decision.question)],
-            "current_question": decision.question,
-            "next": "extract" if not decision.completed else "end"
+            "messages": [new_message],
+            "next": "extract" if not decision.completed else "finalize"
         }
 
-    async def extract_node(self, state: GraphState):
-        # Извлечение информации из последнего сообщения
-        last_message = state["messages"][-1].content
+    async def extract_node(state: SurveyState):
+        """Узел экстрактора: извлекает данные из ответа пользователя."""
+        # Collact last answer from user
+        last_human_message = state["messages"][-1]
+        # Collact last question from interviewer
+        last_question = state["messages"][-2]
 
-        updated_profile = await self.extractor.ainvoke({
-            "message": last_message,
-            "current_profile": state["profile"].model_dump_json(),
-            "current_question": state["current_question"]
+        if not isinstance(last_human_message, HumanMessage):
+            raise ValueError("Last message is not from human")
+
+        # Агент-экстрактор генерирует JSON Patch на основе ответа
+        patch_ops = await extractor_agent.ainvoke({
+            "user_input": last_human_message.content,
+            "question": last_question.content,
+            "draft_profile": state["draft_profile"].model_dump(),
         })
 
-        # Мердж профилей
-        merged_profile = self.merge_profiles(state["profile"], updated_profile)
+        # ИСПОЛЬЗУЕМ MCP-ИНСТРУМЕНТ для применения патча
+        updated_profile_dump = await mcp_tools_client.apply_json_patch(
+            state["draft_profile"].model_dump(),
+            patch_ops
+        )
 
-        return {"profile": merged_profile, "next": "interview"}
+        updated_profile = DraftUserProfile(**updated_profile_dump)
+        return {"draft_profile": updated_profile, "next": "validate"}
 
-    def merge_profiles(self, old: UserProfile, new: UserProfile) -> UserProfile:
-        # Реализация мерджа профилей
-        merged_dict = old.model_dump()
-        new_dict = new.model_dump(exclude_unset=True)
+    async def validate_node(state: SurveyState):
+        """Узел валидации: проверяет прогресс и решает, что делать дальше."""
+        # ИСПОЛЬЗУЕМ MCP-ИНСТРУМЕНТ для анализа профиля
+        suggestions = await mcp_tools_client.suggest_fields_to_fill(
+            state["draft_profile"].model_dump()
+        )
 
-        for key, value in new_dict.items():
-            if isinstance(value, list):
-                merged_dict[key] = merged_dict[key] + value
-            elif value is not None:
-                merged_dict[key] = value
+        if not suggestions:
+            # Все важные поля заполнены, можно завершать
+            return {"next": "finalize"}
+        else:
+            # Есть что спросить, возвращаемся к интервьюеру
+            return {"next": "interview"}
 
-        return UserProfile(**merged_dict)
+    async def finalize_node(state: SurveyState):
+        """Узел финализации: конвертирует Draft в финальный профиль."""
+        try:
+            final_profile = state["draft_profile"].to_final()
+            # Сохраняем финальный профиль в БД, отправляем куда-то ещё...
+            # await profile_service.save(final_profile)
+            return {"final_profile": final_profile, "next": END}
+        except ValidationError as e:
+            # Если финализация не удалась, возвращаем на валидацию
+            return {"next": "validate"}
 
-    def decide_next_after_interview(self, state: GraphState):
-        return state["next"]
+    # Constructing graph
+    builder.add_node("interview", interview_node)
+    builder.add_node("extract", extract_node)
+    builder.add_node("validate", validate_node)
+    builder.add_node("finalize", finalize_node)
 
-    def decide_next_after_extract(self, state: GraphState):
-        return state["next"]
+    # --- Определяем поток ---
+    builder.set_entry_point("interview")
 
-# Инициализация графа
-survey_graph = SurveyGraph()
-await survey_graph.initialize()
+    builder.add_edge("interview", "extract")
+    builder.add_edge("extract", "validate")
+    builder.add_conditional_edges(
+        "validate",
+        # Решаем, продолжать интервью или завершать
+        lambda state: state["next"],
+        {
+            "interview": "interview",
+            "finalize": "finalize",
+        }
+    )
+    builder.add_edge("finalize", END)
+
+    # Компилируем граф с чекпоинтером
+    return builder.compile(checkpointer=checkpointer)
