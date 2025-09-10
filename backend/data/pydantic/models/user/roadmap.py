@@ -3,11 +3,11 @@ from pydantic import BaseModel, Field, HttpUrl
 from datetime import date
 
 from .enums import (
-    SalaryUnit,
     RoadmapGoalPriority,
     RoadmapStepType,
     RoadmapStepStatus,
 )
+from .cv.enums import SalaryUnit
 
 
 class StepLog(BaseModel):
