@@ -1,5 +1,6 @@
 from pydantic import BaseModel, Field
 from enum import Enum
+from app.patcher import create_draft_container
 
 
 class HardSkill(BaseModel):
@@ -153,4 +154,3 @@ class UserProfile(BaseModel):
     experience:   list[Job]         = Field(..., description="Опыт работы")
     drivers:      Drivers | None    = Field(..., description="Описание личных драйверов пользователя")
     preferences: list
-
