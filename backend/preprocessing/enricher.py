@@ -38,15 +38,16 @@ from core.settings import settings  # noqa
 
 
 # Doesn't need  to document because it will increase number of tokens
-class GradeEnum(str, Enum): # noqa: D101
+class GradeEnum(str, Enum):  # noqa: D101
     INTERN = "Стажер"
     JUNIOR = "Младший специалист"
     MIDDLE = "Средний специалист"
     SENIOR = "Старший специалист"
     LEAD = "Руководитель"
 
+
 # Doesn't need  to document because it will increase number of tokens
-class VacancyData(BaseModel): # noqa: D101
+class VacancyData(BaseModel):  # noqa: D101
     hard_skills: list[str] | None = Field(default=None)
     soft_skills: list[str] | None = Field(default=None)
     grade: GradeEnum | None = Field(default=None)
@@ -98,7 +99,7 @@ class VacancyProcessor:
         top_p: float = 0.95,
         temperature: float = 0.1,
         max_tokens: int = 1536,
-        logger: Any = None # noqa: ANN401
+        logger: Any = None,  # noqa: ANN401
     ):
         """
         Initialize the VacancyProcessor.
@@ -195,8 +196,8 @@ class JSONDataProcessor:
         checkpoint_path: Path,
         batch_size: int = 10,
         save_interval: int = 10,
-        logger: Any = None, # noqa: ANN401
-        **kwargs # noqa: ANN003
+        logger: Any = None,  # noqa: ANN401
+        **kwargs,  # noqa: ANN003
     ):
         """
         Initialize the JSONDataProcessor.
@@ -563,7 +564,7 @@ async def main():
                 logger.error("All global retry attempts failed")
                 raise
 
-     # Shut down the logger
+    # Shut down the logger
     await logger.shutdown()
 
 

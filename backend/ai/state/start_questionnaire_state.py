@@ -8,5 +8,6 @@ class StartQuestionnaireState(AgentState):
     Attributes:
         messages: History of messages in the conversation.
     """
+
     user_profile: dict = {}
     user_id: str = ""

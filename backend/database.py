@@ -27,6 +27,7 @@ Base = declarative_base()
 
 class User(Base):
     """User model for storing basic user information."""
+
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -40,6 +41,7 @@ class User(Base):
 
 class HardSkill(Base):
     """Hard skill model."""
+
     __tablename__ = "hard_skills"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -49,6 +51,7 @@ class HardSkill(Base):
 
 class SoftSkill(Base):
     """Soft skill model."""
+
     __tablename__ = "soft_skills"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -58,6 +61,7 @@ class SoftSkill(Base):
 
 class Tool(Base):
     """Tool model."""
+
     __tablename__ = "tools"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -67,6 +71,7 @@ class Tool(Base):
 
 class Education(Base):
     """Education model."""
+
     __tablename__ = "educations"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -74,7 +79,7 @@ class Education(Base):
     program = Column(String(255), nullable=False)
     level = Column(String(100), nullable=False)
     start_date = Column(String(10))  # YYYY-MM-DD format
-    end_date = Column(String(10))    # YYYY-MM-DD format
+    end_date = Column(String(10))  # YYYY-MM-DD format
     gpa = Column(String(10))
     key_subjects = Column(JSON)  # List of strings as JSON
     user_profile_id = Column(Integer, ForeignKey("user_profiles.id"), nullable=False)
@@ -82,16 +87,17 @@ class Education(Base):
 
 class Job(Base):
     """Job experience model."""
+
     __tablename__ = "jobs"
 
     id = Column(Integer, primary_key=True, index=True)
     company = Column(String(255), nullable=False)
     position = Column(String(255), nullable=False)
     responsibilities = Column(JSON, nullable=False)  # List of strings as JSON
-    results = Column(JSON, nullable=False)          # List of strings as JSON
+    results = Column(JSON, nullable=False)  # List of strings as JSON
     grade = Column(String(50), nullable=False)
     start_date = Column(String(10))  # YYYY-MM-DD format
-    end_date = Column(String(10))    # YYYY-MM-DD format
+    end_date = Column(String(10))  # YYYY-MM-DD format
     format = Column(String(50))
     country = Column(String(100))
     city = Column(String(100))
@@ -100,22 +106,24 @@ class Job(Base):
 
 class Project(Base):
     """Project model."""
+
     __tablename__ = "projects"
 
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(255), nullable=False)
     description = Column(Text, nullable=False)
     responsibilities = Column(JSON, nullable=False)  # List of strings as JSON
-    results = Column(JSON, nullable=False)          # List of strings as JSON
+    results = Column(JSON, nullable=False)  # List of strings as JSON
     grade = Column(String(50), nullable=False)
     start_date = Column(String(10))  # YYYY-MM-DD format
-    end_date = Column(String(10))    # YYYY-MM-DD format
+    end_date = Column(String(10))  # YYYY-MM-DD format
     format = Column(String(50))
     user_profile_id = Column(Integer, ForeignKey("user_profiles.id"), nullable=False)
 
 
 class Achievement(Base):
     """Achievement model."""
+
     __tablename__ = "achievements"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -126,6 +134,7 @@ class Achievement(Base):
 
 class UserProfile(Base):
     """Main user profile model."""
+
     __tablename__ = "user_profiles"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -192,7 +201,7 @@ from models.user_profile import (
     Job as PydanticJob,
     Project as PydanticProject,
     Achievement as PydanticAchievement,
-    UserProfile as PydanticUserProfile
+    UserProfile as PydanticUserProfile,
 )
 
 
@@ -227,12 +236,12 @@ def pydantic_to_sqlalchemy(pydantic_profile: PydanticUserProfile, db_profile: Us
         db_edu = Education(
             institution=edu.institution,
             program=edu.program,
-            level=edu.level.value if hasattr(edu.level, 'value') else str(edu.level),
+            level=edu.level.value if hasattr(edu.level, "value") else str(edu.level),
             start_date=edu.start_date,
             end_date=edu.end_date,
             gpa=str(edu.gpa) if edu.gpa else None,
             key_subjects=json.dumps(edu.key_subjects) if edu.key_subjects else None,
-            user_profile_id=db_profile.id
+            user_profile_id=db_profile.id,
         )
         db.add(db_edu)
 
@@ -243,13 +252,13 @@ def pydantic_to_sqlalchemy(pydantic_profile: PydanticUserProfile, db_profile: Us
             position=job.position,
             responsibilities=json.dumps(job.responsibilities),
             results=json.dumps(job.results),
-            grade=job.grade.value if hasattr(job.grade, 'value') else str(job.grade),
+            grade=job.grade.value if hasattr(job.grade, "value") else str(job.grade),
             start_date=job.start_date,
             end_date=job.end_date,
             format=str(job.format) if job.format else None,
             country=job.country,
             city=job.city,
-            user_profile_id=db_profile.id
+            user_profile_id=db_profile.id,
         )
         db.add(db_job)
 
@@ -260,11 +269,11 @@ def pydantic_to_sqlalchemy(pydantic_profile: PydanticUserProfile, db_profile: Us
             description=project.description,
             responsibilities=json.dumps(project.responsibilities),
             results=json.dumps(project.results),
-            grade=project.grade.value if hasattr(project.grade, 'value') else str(project.grade),
+            grade=project.grade.value if hasattr(project.grade, "value") else str(project.grade),
             start_date=project.start_date,
             end_date=project.end_date,
             format=str(project.format) if project.format else None,
-            user_profile_id=db_profile.id
+            user_profile_id=db_profile.id,
         )
         db.add(db_project)
 
@@ -273,7 +282,7 @@ def pydantic_to_sqlalchemy(pydantic_profile: PydanticUserProfile, db_profile: Us
         db_achievement = Achievement(
             title=achievement.title,
             description=achievement.description,
-            user_profile_id=db_profile.id
+            user_profile_id=db_profile.id,
         )
         db.add(db_achievement)
 

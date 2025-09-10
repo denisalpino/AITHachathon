@@ -112,7 +112,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             prompt=user_questionnaire_agent_prompt_template,
             state_schema=StartQuestionnaireState,
             add_handoff_messages=False,
-            output_mode="last_message"
+            output_mode="last_message",
         ).compile(
             checkpointer=postgres_saver,
         )
@@ -177,7 +177,9 @@ async def chat_base_agent(message: str, thread_id: str, user_id: str) -> Streami
 
 
 @app.post("/chat_start_questionnaire_finalizer")
-async def chat_start_questionnaire_finalizer(message: str, thread_id: str, user_id: str) -> StreamingResponse:
+async def chat_start_questionnaire_finalizer(
+    message: str, thread_id: str, user_id: str
+) -> StreamingResponse:
     """Chat with the questionnaire finalizer agent."""
     logger = app.state.logger
     await logger.info(f"Received questionnaire finalizer chat message: {message}")
@@ -185,6 +187,7 @@ async def chat_start_questionnaire_finalizer(message: str, thread_id: str, user_
     # Initialize user if not exists
     try:
         from database import SessionLocal
+
         db = SessionLocal()
         try:
             init_user_if_not_exists(db, user_id)
@@ -224,7 +227,7 @@ async def chat_start_questionnaire_finalizer(message: str, thread_id: str, user_
                     "hard_skills": [],
                     "tools": [],
                 },
-                "user_id": user_id  # Pass user_id in context
+                "user_id": user_id,  # Pass user_id in context
             },
             config=config,
             stream_mode="messages",
@@ -252,10 +255,10 @@ async def process_resume(resume: UploadFile = File(...)):
 
         # Try to extract text, but handle binary data gracefully
         try:
-            pdf_text = content.decode('utf-8')
+            pdf_text = content.decode("utf-8")
         except UnicodeDecodeError:
             try:
-                pdf_text = content.decode('latin-1')
+                pdf_text = content.decode("latin-1")
             except UnicodeDecodeError:
                 pdf_text = f"Binary PDF content ({len(content)} bytes)"
 
@@ -266,14 +269,19 @@ async def process_resume(resume: UploadFile = File(...)):
         response = {
             "extractedFields": ["name", "email"],  # Fields that were extracted
             "missingFields": ["phone", "experience", "skills"],  # Fields that need to be filled
-            "isFull": False  # Whether all required fields are extracted
+            "isFull": False,  # Whether all required fields are extracted
         }
 
         return response
 
     except Exception as e:
         await logger.error(f"Error processing resume: {str(e)}")
-        return {"error": "Failed to process resume", "extractedFields": [], "missingFields": ["all"], "isFull": False}
+        return {
+            "error": "Failed to process resume",
+            "extractedFields": [],
+            "missingFields": ["all"],
+            "isFull": False,
+        }
 
 
 @app.post("/init_user")
@@ -284,10 +292,15 @@ async def init_user(user_id: str):
 
     try:
         from database import SessionLocal
+
         db = SessionLocal()
         try:
             user = init_user_if_not_exists(db, user_id)
-            return {"success": True, "user_id": user.user_id, "message": "User initialized successfully"}
+            return {
+                "success": True,
+                "user_id": user.user_id,
+                "message": "User initialized successfully",
+            }
         finally:
             db.close()
     except Exception as e:
@@ -303,6 +316,7 @@ async def get_user_profile(user_id: str):
 
     try:
         from database import SessionLocal, get_or_create_user_profile
+
         db = SessionLocal()
         try:
             profile = get_or_create_user_profile(db, user_id)
@@ -313,38 +327,50 @@ async def get_user_profile(user_id: str):
                 "hard_skills": [{"name": skill.name} for skill in profile.hard_skills],
                 "soft_skills": [{"name": skill.name} for skill in profile.soft_skills],
                 "tools": [{"name": tool.name} for tool in profile.tools],
-                "achievements": [{"title": ach.title, "description": ach.description} for ach in profile.achievements],
-                "education": [{
-                    "institution": edu.institution,
-                    "program": edu.program,
-                    "level": edu.level,
-                    "start_date": edu.start_date,
-                    "end_date": edu.end_date,
-                    "gpa": edu.gpa,
-                    "key_subjects": edu.key_subjects
-                } for edu in profile.educations],
-                "portfolio": [{
-                    "name": proj.name,
-                    "description": proj.description,
-                    "responsibilities": proj.responsibilities,
-                    "results": proj.results,
-                    "grade": proj.grade,
-                    "start_date": proj.start_date,
-                    "end_date": proj.end_date,
-                    "format": proj.format
-                } for proj in profile.projects],
-                "experience": [{
-                    "company": job.company,
-                    "position": job.position,
-                    "responsibilities": job.responsibilities,
-                    "results": job.results,
-                    "grade": job.grade,
-                    "start_date": job.start_date,
-                    "end_date": job.end_date,
-                    "format": job.format,
-                    "country": job.country,
-                    "city": job.city
-                } for job in profile.jobs]
+                "achievements": [
+                    {"title": ach.title, "description": ach.description}
+                    for ach in profile.achievements
+                ],
+                "education": [
+                    {
+                        "institution": edu.institution,
+                        "program": edu.program,
+                        "level": edu.level,
+                        "start_date": edu.start_date,
+                        "end_date": edu.end_date,
+                        "gpa": edu.gpa,
+                        "key_subjects": edu.key_subjects,
+                    }
+                    for edu in profile.educations
+                ],
+                "portfolio": [
+                    {
+                        "name": proj.name,
+                        "description": proj.description,
+                        "responsibilities": proj.responsibilities,
+                        "results": proj.results,
+                        "grade": proj.grade,
+                        "start_date": proj.start_date,
+                        "end_date": proj.end_date,
+                        "format": proj.format,
+                    }
+                    for proj in profile.projects
+                ],
+                "experience": [
+                    {
+                        "company": job.company,
+                        "position": job.position,
+                        "responsibilities": job.responsibilities,
+                        "results": job.results,
+                        "grade": job.grade,
+                        "start_date": job.start_date,
+                        "end_date": job.end_date,
+                        "format": job.format,
+                        "country": job.country,
+                        "city": job.city,
+                    }
+                    for job in profile.jobs
+                ],
             }
 
             return {"success": True, "profile": profile_data}
