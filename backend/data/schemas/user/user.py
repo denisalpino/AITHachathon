@@ -1,8 +1,21 @@
-from enum import Enum
-from app.patcher import create_draft_container
 from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, Field, HttpUrl
 from datetime import date
+
+from .enums import (
+    EducationLevel,
+    Grade,
+    JobFormat,
+    LanguageProficiency,
+    JobType,
+    SalaryUnit,
+    CompanySize,
+    WorkSchedule,
+    EducationFormat,
+    RoadmapGoalPriority,
+    RoadmapStepType,
+    RoadmapStepStatus,
+)
 
 class HardSkill(BaseModel):
     name:  str = Field(..., description="Название профессионального навыка")
@@ -21,18 +34,6 @@ class Skills(BaseModel):
     hard_skills: list[HardSkill] = Field(..., description="Список хард-скиллов")
     tools:       list[Tool]      = Field(..., description="Список инструментов")
 
-class EducationLevel(str, Enum):
-    BACHALOR = "Бакалавриат"
-    MASTER = "Магистр"
-    DOCTOR = "Докторантура"
-    POSTDOC = "Постдокторантура"
-    LANGUAGE_COURSE = "Языковой курс"
-    VOCATIONAL_COURSE = "Профессиональный курсй"
-    ONLINE_COURSE = "Онлайн-курс"
-    PROFESSIONAL_RETRAINING = "Профессиональная переподготовка"
-    ADVANCED_TRAINING = "Повышение квалификации"
-    WORKSHOPS = "Практические семинары, воркшопы"
-    SEMINARS = "Семинары"
 
 class Education(BaseModel):
     institution:  str                    = Field(..., description="Название учебного заведения")
@@ -46,19 +47,7 @@ class Education(BaseModel):
     soft_skills:  list[SoftSkill] | None = Field(..., description="Полученные soft-скиллы")
     tools:        list[Tool] | None      = Field(..., description="Изученные инструменты")
 
-class Grade(str, Enum):
-    INTERN = "Стажер"
-    JUNIOR = "Младший специалист"
-    MIDDLE = "Средний специалист"
-    SENIOR = "Старший специалист"
-    LEAD   = "Руководитель"
 
-class JobFormat(str, Enum):
-    OFFICE   = "Офисный"
-    REMOTE   = "Удаленный"
-    HYBRID   = "Гибридный"
-    PERIODIC = "Вахтовый"
-    MOBILE   = "Разъездной"
 
 class Job(BaseModel):
     company:          str                    = Field(..., description="Название компании")
@@ -98,37 +87,19 @@ class Language(BaseModel):
     name: str
     level: LanguageProficiency
 
-class LanguageProficiency(str, Enum):
-    A1="A1"; A2="A2"; B1="B1"; B2="B2"; C1="C1"; C2="C2"; NATIVE="Native"
 
 class Drivers(BaseModel):
     goal:      str | None       = Field(..., description="Постановки личностной цели")
     dream:     str | None       = Field(..., description="Постановка мечты")
     interests: list[str] | None = Field(..., description="Список названий интересов (хобби/сфера/спорт и т.д.)")
 
-class JobType(str, Enum):
-    FULL_TIME = "Полная занятость"
-    PART_TIME = "Частичная занятость"
-    CONTRACT  = "Контракт"
-    INTERNSHIP = "Стажировка"
-    FREELANCE = "Фриланс"
 
-# TODO: Add more units based on vacancies
-class SalaryUnit(Enum):
-    USD = "Доллар США"
-    RUB = "Рубль"
-    YEN = "Йена"
-    ...
 
 class Country(BaseModel):
     name:   str              = Field(..., description="Название страны")
     cities: list[str] | None = Field(None, description="Список городов")
 
-class CompanySize(str, Enum):
-    MICRO="1-10"; SMALL="11-50"; MID="51-250"; LARGE="251-1000"; ENTERPRISE="1000+"
 
-class WorkSchedule(str, Enum):
-    FLEX="Гибкий"; FIXED="Фиксированный"; SHIFT="Сменный"
 
 # TODO: Add smth cultural + sectoral + segmental (b2b, b2c, b2g, etc) + additional benefits
 class JobPreferences(BaseModel):
@@ -144,10 +115,6 @@ class JobPreferences(BaseModel):
     company_size:Optional[List[CompanySize]] = Field(None, description="Размер компании")
     schedule:    Optional[WorkSchedule]  = Field(None, description="График работы")
 
-class EducationFormat(Enum):
-    ONLINE  = "Онлайн"
-    HYBRID  = "Гибрид"
-    OFFLINE = "Оффлайн"
 
 class EducationPreferences(BaseModel):
     formats: Optional[List[EducationFormat]] = None
@@ -164,24 +131,8 @@ class Preferences(BaseModel):
     job:        JobPreferences | None       = Field(..., description="Предпочтения при выборе работы")
     education:  EducationPreferences | None = Field(..., description="Образовательные предпочтения")
 
-class RoadmapGoalPriority(str, Enum):
-    LOW="Низкий"; MEDIUM="Средний"; HIGH="Высокий"
 
-class RoadmapStepType(str, Enum):
-    COURSE="Курс"
-    PROJECT="Проект"
-    CERTIFICATION="Получение сертификата"
-    APPLICATION="Отклик/заявка"
-    CONTENT="Контент/пополнение портфолио"
-    PRACTICE="Практика"
-    OTHER="Другое"
 
-class RoadmapStepStatus(str, Enum):
-    PLANNED="Запланировано"
-    IN_PROGRESS="В работе"
-    BLOCKED="Блокировка"
-    DONE="Готово"
-    DROPPED="Отменено"
 
 class StepLog(BaseModel):
     timestamp: date
