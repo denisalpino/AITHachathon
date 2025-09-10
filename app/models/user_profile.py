@@ -1,6 +1,5 @@
 from pydantic import BaseModel, Field
 from enum import Enum
-from app.patcher import create_draft_container
 
 
 class HardSkill(BaseModel):
@@ -16,9 +15,9 @@ class Tool(BaseModel):
     score: int | None = Field(..., description="Оценка навыка", gt=0, le=5, exclude=True)
 
 class Skills(BaseModel):
-    soft_skills: list[SoftSkill] = Field(..., description="Список софт-скиллов")
-    hard_skills: list[HardSkill] = Field(..., description="Список хард-скиллов")
-    tools:       list[Tool]      = Field(..., description="Список инструментов")
+    soft:  list[SoftSkill] = Field(..., description="Список личностных навыков")
+    hard:  list[HardSkill] = Field(..., description="Список специальных профессиональных навыков")
+    tools: list[Tool]      = Field(..., description="Список инструментов")
 
 class EducationLevel(str, Enum):
     BACHALOR = "Бакалавриат"
@@ -129,7 +128,6 @@ class EducationFormat(Enum):
     HYBRID  = "Гибрид"
     OFFLINE = "Оффлайн"
 
-
 # TODO: Add fields
 class EducationPreferences(BaseModel):
     ...
@@ -138,19 +136,16 @@ class EducationPreferences(BaseModel):
     price_to:   int | None        = Field(None, description="Минимальная стоимость")
     price_unit: SalaryUnit | None = Field(None, description="Базовая валюта, в которой исчисляется зарплата")
 
-
 class Preferences(BaseModel):
     job:        JobPreferences | None       = Field(..., description="Предпочтения при выборе работы")
     education:  EducationPreferences | None = Field(..., description="Образовательные предпочтения")
 
-# Итоговый профиль
+# FINALLY USER PROFILE
 class UserProfile(BaseModel):
-    soft_skills:  list[SoftSkill]   = Field(..., description="Список софт-скиллов")
-    hard_skills:  list[HardSkill]   = Field(..., description="Список хард-скиллов")
-    tools:        list[Tool]        = Field(..., description="Список инструментов")
+    skills:       list[Skills]      = Field(..., description="Список навыков")
     achievements: list[Achievement] = Field(..., description="Список достижений")
     education:    list[Education]   = Field(..., description="Список образовательного опыта")
     portfolio:    list[Project]     = Field(..., description="Портфолио проектов")
     experience:   list[Job]         = Field(..., description="Опыт работы")
     drivers:      Drivers | None    = Field(..., description="Описание личных драйверов пользователя")
-    preferences: list
+    preferences:  list
