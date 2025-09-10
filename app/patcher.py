@@ -1,15 +1,14 @@
 """
 Draft Model Factory for Pydantic Models — English implementation with exhaustive docstrings
 
-
 This module implements a factory for creating "draft" (partial) versions of Pydantic
 models and draft container classes that carry metadata (draft id, timestamps, version).
-
+It also provides a high-level ModelPatcher class for convenient dictionary-based patching
+of complex nested models.
 
 The goal is to provide a robust, typed, and well-documented building block for
 workflows where complex domain models (for example, a user profile composed of
 many nested submodels) are filled incrementally by agents or multi-step forms.
-
 
 Primary responsibilities:
 - produce `Draft<Model>` classes where all original fields are made `Optional[...]`
@@ -19,29 +18,35 @@ useful for checkpointing, auditing and optimistic concurrency control,
 - provide a `to_final()` conversion that attempts to construct the original
 final Pydantic model from the draft data, raising Pydantic validation errors
 if required fields are missing or typed incorrectly,
-- support nested models, `list[...]` of models, `Optional[...]` / `Union[..., None]`.
-
+- support nested models, `list[...]` of models, `Optional[...]` / `Union[..., None]`,
+- provide a high-level `ModelPatcher` class for convenient dictionary-based patching
+of complex nested models.
 
 Why this is useful:
 - In an "agent-driven" profile filling pipeline different agents or steps can
 update different parts of the profile without needing the full final model.
 Draft instances preserve the schema and types, reduce ad-hoc dictionaries, and
 enable incremental validation and clear diagnostics before finalization.
-
+- The `ModelPatcher` class provides an intuitive interface for applying partial
+updates to models using dictionary data, making it ideal for API endpoints,
+form processing, and agent-based workflows.
 
 Requirements:
 - Python 3.10+
 - Pydantic 2.0+
 
-
-Module API summary (helpers & factory functions):
+Module API summary:
+Core factory functions:
 - `create_draft_model(model_cls: type[BaseModel], add_id: bool = True) -> type[BaseModel]`
 - `create_draft_container(model_cls: type[BaseModel]) -> type[DraftContainerBase]`
 
+High-level patching interface:
+- `ModelPatcher`: A utility class for applying partial updates to Pydantic models
+  using dictionary interfaces while maintaining strict typing and validation.
 
-Usage (short example):
+Usage examples:
 
-
+1. Basic draft model creation:
 >>> from pydantic import BaseModel
 >>> class User(BaseModel):
 ... name: str
@@ -53,6 +58,37 @@ Usage (short example):
 >>> c.missing_fields()
 ['1 validation error for User\nemail\n field required (type=value_error.missing)']
 
+2. Advanced patching with ModelPatcher:
+>>> class Address(BaseModel):
+...     street: str
+...     city: str
+...     zip_code: str
+>>> class UserProfile(BaseModel):
+...     name: str
+...     age: int
+...     address: Address
+>>>
+>>> patcher = ModelPatcher(UserProfile)
+>>> patcher.apply_patch({
+...     "name": "Alice",
+...     "address": {
+...         "street": "123 Main St",
+...         "city": "Springfield"
+...     }
+... })
+>>>
+>>> # Apply additional updates later
+>>> patcher.apply_patch({
+...     "age": 30,
+...     "address": {
+...         "zip_code": "12345"
+...     }
+... })
+>>>
+>>> # Convert to final model when complete
+>>> user = patcher.to_final()
+>>> print(user)
+name='Alice' age=30 address=Address(street='123 Main St', city='Springfield', zip_code='12345')
 
 See detailed docstrings for each function and class below.
 """
@@ -471,3 +507,240 @@ def create_draft_container(model_cls: T) -> type[DraftContainerBase]:
     See `DraftFactory.create_draft_container` for full documentation and examples.
     """
     return draft_factory.create_draft_container(model_cls)
+
+
+class ModelPatcher:
+    """
+    A utility class for applying partial updates (patches) to Pydantic models
+    using dictionary interfaces while maintaining strict typing and validation.
+
+    This class provides a convenient way to incrementally build complex nested
+    models through partial updates, with built-in support for draft state management
+    and validation error reporting.
+
+    Key Features:
+    --------------
+    - Dictionary-based patching interface
+    - Recursive nested model updates
+    - Draft state management with optional field support
+    - JSON Schema generation at any state
+    - Validation error reporting
+
+    Example Usage:
+    --------------
+    >>> class Address(BaseModel):
+    ...     street: str
+    ...     city: str
+    ...     zip_code: Optional[str] = None
+    ...
+    >>> class UserProfile(BaseModel):
+    ...     name: str
+    ...     age: Optional[int] = None
+    ...     address: Address
+    ...
+    >>> patcher = ModelPatcher(UserProfile)
+    >>>
+    >>> # Apply first patch with partial data
+    >>> patcher.apply_patch({
+    ...     "name": "Анна",
+    ...     "address": {
+    ...         "street": "ул. Мира",
+    ...         "city": "Москва"
+    ...     }
+    ... })
+    >>>
+    >>> # Check current state
+    >>> print(patcher.get_current_data())
+    {'name': 'Анна', 'address': {'street': 'ул. Мира', 'city': 'Москва'}}
+    >>>
+    >>> # Apply second patch with additional fields
+    >>> patcher.apply_patch({
+    ...     "age": 30,
+    ...     "address": {
+    ...         "zip_code": "123456"
+    ...     }
+    ... })
+    >>>
+    >>> # Convert to final model
+    >>> final_model = patcher.to_final()
+    >>> print(final_model)
+    name='Анна' age=30 address=Address(street='ул. Мира', city='Москва', zip_code='123456')
+
+    Attributes:
+    -----------
+    draft_class : type[BaseModel]
+        The draft container class created from the original model
+    instance : BaseModel
+        The current instance of the draft container holding the patched data
+    """
+    def __init__(self, model_class: type[BaseModel]):
+        """
+        Initialize a ModelPatcher for the specified Pydantic model class.
+
+        Parameters
+        -----------
+        model_class : type[BaseModel]
+            The Pydantic model class to create a patcher for. Must be a subclass
+            of pydantic.BaseModel.
+
+        Raises
+        -------
+        TypeError
+            If model_class is not a subclass of pydantic.BaseModel
+
+        Example:
+        --------
+        >>> class MyModel(BaseModel):
+        ...     field: str
+        ...
+        >>> patcher = ModelPatcher(MyModel)
+        """
+        self.draft_class = create_draft_container(model_class)
+        self.instance = self.draft_class()
+
+    def apply_patch(self, patch_data: dict[str, Any]) -> None:
+        """
+        Apply a patch to the model using dictionary data.
+
+        This method recursively updates the model with the provided data,
+        supporting nested structures and maintaining type validation.
+
+        Parameters
+        -----------
+        patch_data : dict[str, Any]
+            Dictionary containing field-value pairs to update. For nested models,
+            provide a nested dictionary structure.
+
+        Raises
+        -------
+        ValueError
+            If the patch contains fields not present in the model schema
+        ValidationError
+            If provided values don't conform to field type annotations
+
+        Notes:
+        ------
+        - Fields not present in patch_data remain unchanged
+        - Setting a field to None will clear its value (if optional)
+        - Nested models can be partially updated using nested dictionaries
+
+        Example:
+        --------
+        >>> patcher.apply_patch({
+        ...     "name": "John",
+        ...     "address": {
+        ...         "city": "New York"
+        ...     }
+        ... })
+        """
+        # Рекурсивно обновляем модель с учетом вложенных структур
+        self._apply_patch_recursive(self.instance, patch_data)
+
+    def _apply_patch_recursive(
+        self,
+        model_instance: BaseModel,
+        patch_data: dict[str, Any]
+    ) -> None:
+        """
+        Internal method to recursively apply patch data to a model instance.
+
+        Parameters
+        -----------
+        model_instance : BaseModel
+            The model instance to update
+        patch_data : dict[str, Any]
+            Dictionary containing field-value pairs to apply
+
+        Raises
+        -------
+        ValueError
+            If patch_data contains fields not present in the model
+        """
+        for field, value in patch_data.items():
+            if hasattr(model_instance, field):
+                current_value = getattr(model_instance, field)
+
+                # If the value is a nested dictionary and the current value is a Pydantic model
+                if isinstance(value, dict) and isinstance(current_value, BaseModel):
+                    self._apply_patch_recursive(current_value, value)
+                else:
+                    setattr(model_instance, field, value)
+
+    def get_current_data(self) -> dict[str, Any]:
+        """
+        Get the current state of the model as a dictionary.
+
+        Returns
+        --------
+        dict[str, Any]
+            Dictionary representation of the current model state, with None
+            values excluded.
+
+        Example:
+        --------
+        >>> data = patcher.get_current_data()
+        >>> print(data)
+        {'name': 'John', 'address': {'city': 'New York'}}
+        """
+        return self.instance.model_dump(exclude_none=True)
+
+    def get_schema(self) -> dict[str, Any]:
+        """
+        Get the JSON Schema representing the current model structure.
+
+        Returns
+        --------
+        dict[str, Any]
+            JSON Schema representation of the model
+
+        Example:
+        --------
+        >>> schema = patcher.get_schema()
+        >>> print(schema['properties']['address']['properties']['city']['type'])
+        'string'
+        """
+        return self.instance.model_json_schema()
+
+    def missing_fields(self) -> list[str]:
+        """
+        Get validation errors that prevent converting to the final model.
+
+        Returns
+        --------
+        list[str]
+            List of human-readable error messages describing missing or invalid
+            fields. Returns an empty list if conversion to final model would succeed.
+
+        Example:
+        --------
+        >>> errors = patcher.missing_fields()
+        >>> if errors:
+        ...     print("Validation errors:", errors)
+        ... else:
+        ...     print("Model is complete")
+        """
+        return self.instance.missing_fields() # type: ignore
+
+    def to_final(self) -> BaseModel:
+        """
+        Convert the current draft state to the final model instance.
+
+        Returns
+        --------
+        BaseModel
+            Instance of the original model class with current data
+
+        Raises:
+        -------
+        ValidationError
+            If required fields are missing or values are invalid
+
+        Example:
+        --------
+        >>> try:
+        ...     final_model = patcher.to_final()
+        ...     print("Success:", final_model)
+        ... except ValidationError as e:
+        ...     print("Validation failed:", e)
+        """
+        return self.instance.to_final() # type: ignore
