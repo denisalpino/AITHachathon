@@ -1,0 +1,8 @@
+llm:
+  model: ...
+  temperature: 0.1
+prompts:
+  system: system.j2
+  user: user.j2
+  chat_template: chat_template.j2
+tools: null
