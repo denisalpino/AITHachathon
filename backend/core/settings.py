@@ -28,13 +28,14 @@ class AppPostgresSettings(BaseSettings):
         env_file=".env",
         extra="ignore",
         env_prefix="APP_POSTGRES_",
+        validate_by_alias=True,
     )
 
     db: str
-    user: str
-    password: str
-    host: str
-    port: int
+    user: str = Field(..., alias="POSTGRES_USER")
+    password: str = Field(..., alias="POSTGRES_PASSWORD")
+    host: str = Field(..., alias="POSTGRES_HOST")
+    port: int = Field(..., alias="POSTGRES_PORT")
 
     @property
     def connection_string(self) -> str:
@@ -197,7 +198,7 @@ class LangfuseSettings(BaseSettings):
     enabled: bool
 
     @property
-    def base_url(self) -> str
+    def base_url(self) -> str:
         """Get the base URL for LangFuse API."""
         return f"http://{self.host}:{self.port}"
 
@@ -219,13 +220,14 @@ class LanggraphCheckpointerPostgresSettings(BaseSettings):
         env_file=".env",
         extra="ignore",
         env_prefix="LANGGRAPH_CHECKPOINTER_POSTGRES_",
+        validate_by_alias=True,
     )
 
     db: str
-    user: str
-    password: str
-    host: str
-    port: int
+    user: str = Field(..., alias="POSTGRES_USER")
+    password: str = Field(..., alias="POSTGRES_PASSWORD")
+    host: str = Field(..., alias="POSTGRES_HOST")
+    port: int = Field(..., alias="POSTGRES_PORT")
 
     @property
     def connection_string(self) -> str:
