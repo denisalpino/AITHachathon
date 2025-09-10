@@ -44,7 +44,7 @@ class BaseAgent():
         agent_name: str,
         llm_wrapper: type[W],
         mode: Literal["chat", "completion"],
-        output_type: Literal["plain_text", "code", "pydantic"] = "plain_text",
+        output_type: Literal["plain_text", "code", "pydantic", "json"] = "plain_text",
         schema: type[T] | None = None,
         schema_extraction: Literal["native", "manual"] = "manual"
     ):
@@ -63,8 +63,9 @@ class BaseAgent():
             mode: Determines the API interaction mode - 'chat' for message-based
                   interactions or 'completion' for prompt-based interactions.
             output_type: Specifies the output parsing strategy - 'plain_text' for raw text,
-                        'code' for code extraction from markdown blocks, or 'pydantic'
-                        for structured data validation against a schema.
+                        'code' for code extraction from markdown blocks,
+                        'pydantic' for structured data validation against a schema, or
+                        'json' for structured output without validation or patching.
             schema: Pydantic model class for validation and structured output generation.
                    Required only when output_type is 'pydantic'.
             schema_extraction: Method for handling structured outputs - 'native' uses the
@@ -110,7 +111,7 @@ class BaseAgent():
         agent_name: str,
         llm_wrapper: type[W],
         mode: Literal["chat", "completion"],
-        output_type: Literal["plain_text", "code", "pydantic"] = "plain_text",
+        output_type: Literal["plain_text", "code", "pydantic", "json"] = "plain_text",
         schema: type[T] | None = None,
         schema_extraction: Literal["native", "manual"] = "manual"
     ) -> 'BaseAgent':
@@ -125,7 +126,7 @@ class BaseAgent():
             agent_name: Unique identifier for locating agent configuration and templates.
             llm_wrapper: LangChain LLM wrapper class for model interactions.
             mode: API interaction mode - 'chat' or 'completion'.
-            output_type: Output parsing strategy - 'plain_text', 'code', or 'pydantic'.
+            output_type: Output parsing strategy - 'plain_text', 'code', 'pydantic', or 'json'.
             schema: Pydantic model class for structured validation (if output_type='pydantic').
             schema_extraction: Method for structured output handling - 'native' or 'manual'.
 
@@ -410,7 +411,7 @@ class BaseAgent():
             else:  # manual
                 # Use our custom StructuredLLM wrapper
                 llm = StructuredLLM(llm, self.schema, self.output_type)
-        elif self.output_type == "code":
+        elif self.output_type in ("code", "json"):
             # Always use StructuredLLM for code extraction
             llm = StructuredLLM(llm, self.schema, self.output_type)
 

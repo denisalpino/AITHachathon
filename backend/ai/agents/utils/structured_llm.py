@@ -60,7 +60,7 @@ import re
 from collections.abc import Callable
 from typing import Any, Generic, Literal, TypeVar, cast, overload
 
-from langchain.output_parsers import PydanticOutputParser
+from langchain.output_parsers import PydanticOutputParser, JsonOutputParser
 from langchain.schema import AIMessage
 from pydantic import BaseModel
 
@@ -80,10 +80,16 @@ def structured_output(
 ) -> Callable[[Callable[..., Any]], Callable[..., str]]:
     ...
 
+@overload
+def structured_output(
+    schema: None = None, output_type: Literal["json"] = "json"
+) -> Callable[[Callable[..., Any]], Callable[..., dict]]:
+    ...
+
 
 def structured_output( # noqa: C901
     schema: type[T] | None = None,
-    output_type: Literal["code", "pydantic"] = "pydantic",
+    output_type: Literal["code", "pydantic", "json"] = "pydantic",
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """
     Decorator for parsing LLM outputs into structured formats.
@@ -108,6 +114,8 @@ def structured_output( # noqa: C901
         parser: PydanticOutputParser | None = None
         if output_type == "pydantic" and schema is not None:
             parser = PydanticOutputParser(pydantic_object=schema)
+        elif output_type == "json":
+            parser = JsonOutputParser(pydantic_object=schema)
 
         def parse_content(content: str) -> Any: # noqa: ANN401
             """Parse content based on output type."""
@@ -155,12 +163,12 @@ def structured_output( # noqa: C901
                 content = str(content)
 
             parsed = parse_content(content)
-            if output_type == "pydantic":
-                return parsed
-            else:
-                return AIMessage(
-                    content=parsed, additional_kwargs=message.additional_kwargs
-                )
+            #if output_type == "pydantic":
+            #    return parsed
+            #else:
+            return AIMessage(
+                content=parsed, additional_kwargs=message.additional_kwargs
+            )
 
         if inspect.iscoroutinefunction(func):
             return async_wrapper
@@ -189,7 +197,7 @@ class StructuredLLM(Generic[T]): # noqa: UP046
         self,
         llm: Any, # noqa: ANN401
         schema: type[T] | None = None,
-        output_type: Literal["code", "pydantic"] = "pydantic",
+        output_type: Literal["code", "pydantic", "json"] = "pydantic",
     ) -> None:
         """
         Initialize StructuredLLM wrapper.
@@ -197,7 +205,7 @@ class StructuredLLM(Generic[T]): # noqa: UP046
         Args:
             llm: Langchain LLM object (e.g. ChatOpenAI), VLLMOpenAI, etc.)
             schema: Pydantic model for validation (required for output_type="pydantic")
-            output_type: Parsing type - "code" or "pydantic" (default: "pydantic")
+            output_type: Parsing type - "code", "pydantic", "json" (default: "pydantic")
         """
         self.llm = llm
         self.schema = schema
@@ -219,6 +227,11 @@ class StructuredLLM(Generic[T]): # noqa: UP046
                     decorator = cast(
                         Callable[[Callable[..., Any]], Callable[..., T]],
                         structured_output(schema=self.schema, output_type=self.output_type),
+                    )
+                elif self.output_type == "json":
+                    decorator = cast(
+                        Callable[[Callable[..., Any]], Callable[..., dict]],
+                        structured_output(schema=None, output_type=self.output_type),
                     )
                 else:
                     decorator = cast(
