@@ -8,9 +8,43 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class CORSSettings(BaseSettings):
+# ============ FastAPI backend app ============
+
+
+class AppPostgresSettings(BaseSettings):
     """
-    FastAPI CORS settings.
+    Settings for FastAPI application PostgreSQL database connection.
+
+    Attributes:
+        db (str): Database name.
+        user (str): Database user.
+        password (str): Database password.
+        host (str): Database host.
+        port (int): Database port.
+        connection_string (str): Constructed PostgreSQL connection string.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        extra="ignore",
+        env_prefix="APP_POSTGRES_",
+    )
+
+    db: str
+    user: str
+    password: str
+    host: str
+    port: int
+
+    @property
+    def connection_string(self) -> str:
+        """Constructs a PostgreSQL connection string from the settings."""
+        return f"postgresql://{self.user}:{self.password}@{self.host}:{self.port}/{self.db}"
+
+
+class AppCORSSettings(BaseSettings):
+    """
+    Settings for FastAPI application CORS configuration.
 
     Attributes:
         origins (list[str]): List of allowed CORS origins.
@@ -19,95 +53,32 @@ class CORSSettings(BaseSettings):
         allow_headers (list[str]): List of allowed HTTP headers for CORS.
     """
 
-    origins: list[str] = Field(default=["http://localhost:80", "http://localhost:5173"])
-    allow_credentials: bool = True
-    allow_methods: list[str] = Field(default=["*"])
-    allow_headers: list[str] = Field(default=["*"])
-
     model_config = SettingsConfigDict(
         env_file=".env",
-        env_file_encoding="utf-8",
-        case_sensitive=False,
-        env_prefix="CORS_",
+        env_prefix="APP_CORS_",
         extra="ignore",
     )
 
+    origins: list[str]
+    allow_credentials: bool
+    allow_methods: list[str]
+    allow_headers: list[str]
 
-class QdrantSettings(BaseSettings):
+
+class AppSettings(BaseSettings):
     """
-    Settings for Qdrant vector store.
+    Settings for FastAPI application.
 
     Attributes:
-        host (str): Host for Qdrant.
-        port (int): Port for Qdrant.
+        postgres (AppPostgresSettings): PostgreSQL database settings.
+        cors (AppCORSSettings): CORS configuration settings.
     """
 
-    host: str = "localhost"
-    port: int = 6333
-
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        case_sensitive=False,
-        env_prefix="QDRANT_",
-        extra="ignore",
-    )
+    postgres: AppPostgresSettings = AppPostgresSettings()
+    cors: AppCORSSettings = AppCORSSettings()
 
 
-class Neo4jSettings(BaseSettings):
-    """
-    Settings for Neo4j graph store.
-
-    Attributes:
-        username (str): Username for Neo4j.
-        password (str): Password for Neo4j.
-        host (str): Host for Neo4j.
-        port (int): Port for Neo4j.
-    """
-
-    username: str = "neo4j"
-    password: str
-    host: str = "localhost"
-    http_port: int = 7474
-    bolt_port: int = 7687
-
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        case_sensitive=False,
-        env_prefix="NEO4J_",
-        extra="ignore",
-    )
-
-    @property
-    def url(self) -> str:
-        """Get the Neo4j connection URL."""
-        return f"neo4j://{self.host}:{self.bolt_port}"
-
-
-class Mem0Settings(BaseSettings):
-    """
-    Settings for Mem0.
-
-    Attributes:
-        history_db_path (str): Path to history database.
-        version (str): Version of Mem0.
-        custom_fact_extraction_prompt (Optional[str]): Custom prompt for fact extraction.
-        custom_update_memory_prompt (Optional[str]): Custom prompt for update memory.
-    """
-
-    history_db_path: str = "./mem0_history.db"
-    version: str = "v1.1"
-    custom_fact_extraction_prompt: str | None = None
-    custom_update_memory_prompt: str | None = None
-
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        case_sensitive=False,
-        env_prefix="MEM0_",
-        extra="ignore",
-    )
+# ============ AI-related integrations ============
 
 
 class YandexGPTSettings(BaseSettings):
@@ -116,24 +87,24 @@ class YandexGPTSettings(BaseSettings):
 
     Attributes:
         api_key (str): API key for Yandex GPT.
+        base_url (str): Base URL for Yandex GPT API.
         folder_id (str): Folder ID for Yandex GPT.
         model (str): Model name for Yandex GPT.
-        model_version (str): Model version for Yandex GPT.
+        model_version (str): Model version for Yandex GPT (default: "latest").
+        model_name (str): Constructed model name in format gpt://{folder_id}/{
     """
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_prefix="YANDEX_GPT_",
+        extra="ignore",
+    )
 
     api_key: str
     base_url: str
     folder_id: str
-    model: str = Field(alias="YANDEX_GPT_MODEL_NAME")
-    model_version: str = Field(alias="YANDEX_GPT_MODEL_VERSION", default="latest")
-
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        case_sensitive=False,
-        env_prefix="YANDEX_GPT_",
-        extra="ignore",
-    )
+    model: str
+    model_version: str
 
     @property
     def model_name(self) -> str:
@@ -161,22 +132,43 @@ class YandexEmbedderSettings(BaseSettings):
         embedding_dims (int): Embedding dimensions (256 for Yandex).
     """
 
-    api_key: str
-    base_url: str
-    folder_id: str
-    doc_model: str = Field(alias="DOC_MODEL", default="text-search-doc")
-    query_model: str = Field(alias="QUERY_MODEL", default="text-search-query")
-    doc_model_version: str = Field(alias="DOC_MODEL_VERSION", default="latest")
-    query_model_version: str = Field(alias="QUERY_MODEL_VERSION", default="latest")
-    embedding_dims: int = Field(alias="EMBEDDING_DIMS", default=256)
-
     model_config = SettingsConfigDict(
         env_file=".env",
-        env_file_encoding="utf-8",
-        case_sensitive=False,
         env_prefix="YANDEX_EMBEDDER_",
         extra="ignore",
     )
+
+    api_key: str
+    base_url: str
+    folder_id: str
+    doc_model: str
+    query_model: str
+    doc_model_version: str
+    query_model_version: str
+    embedding_dims: int
+
+    
+class Mem0aiSettings(BaseSettings):
+    """
+    Settings for Mem0ai long-term memory layer.
+
+    Attributes:
+        history_db_path (str): Path to history database.
+        version (str): Version of Mem0ai.
+        custom_fact_extraction_prompt (Optional[str]): Custom prompt for fact extraction.
+        custom_update_memory_prompt (Optional[str]): Custom prompt for update memory.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_prefix="MEM0AI_",
+        extra="ignore",
+    )
+
+    history_db_path: str
+    version: str
+    custom_fact_extraction_prompt: str | None = None
+    custom_update_memory_prompt: str | None = None
 
 
 class LangfuseSettings(BaseSettings):
@@ -184,112 +176,134 @@ class LangfuseSettings(BaseSettings):
     Settings for LangFuse AI-tracing integration.
 
     Attributes:
-        public_key (Optional[str]): Public key for LangFuse API.
-        secret_key (Optional[str]): Secret key for LangFuse API.
-        host (Optional[str]): Host URL for LangFuse API. Defaults to "http://localhost:3000".
-        is_enabled (bool): Whether LangFuse integration is enabled. Defaults to False.
+        public_key (str): Public key for LangFuse.
+        secret_key (str): Secret
+        host (str): Host for LangFuse.
+        port (int): Port for LangFuse.
+        enabled (bool): Whether LangFuse integration is enabled.
+        base_url (str): Constructed base URL for LangFuse API.
     """
-
-    public_key: str | None = None
-    secret_key: str | None = None
-    host: str | None = "localhost"
-    port: int | None = 3000
-    enabled: bool = False
 
     model_config = SettingsConfigDict(
         env_file=".env",
         extra="ignore",
         env_prefix="LANGFUSE_",
-        env_ignore_empty=True,
     )
 
+    public_key: str
+    secret_key: str
+    host: str
+    port: int
+    enabled: bool
+
     @property
-    def base_url(self) -> str | None:
+    def base_url(self) -> str
         """Get the base URL for LangFuse API."""
         return f"http://{self.host}:{self.port}"
 
 
-class LanggraphCheckpointerSettings(BaseSettings):
+class LanggraphCheckpointerPostgresSettings(BaseSettings):
     """
-    Settings for LangGraph Checkpointer integration with PostgreSQL.
-
-    This configuration enables LangGraph's memory persistence by storing conversation
-    state and history in a PostgreSQL database. The setup uses a single PostgreSQL
-    container that hosts multiple databases, including this one for LangGraph
-    checkpointer and others for related services.
+    Settings for Langgraph Checkpointer PostgreSQL connection.
 
     Attributes:
-        postgres_db (str): Postgres database name for LangGraph Checkpointer.
-        postgres_user (str): PostgreSQL username.
-        postgres_password (str): PostgreSQL password.
-        postgres_host (str): PostgreSQL host address.
-        postgres_port (int): PostgreSQL port number.
+        db (str): Database name.
+        user (str): Database user.
+        password (str): Database password.
+        host (str): Database host.
+        port (int): Database port.
+        connection_string (str): Constructed PostgreSQL connection string.
     """
-
-    postgres_db: str = Field(
-        alias="LANGGRAPH_CHECKPOINTER_POSTGRES_DB", default="langgraph_checkpointer"
-    )
-    postgres_user: str = Field(alias="POSTGRES_USER", default="postgres")
-    postgres_password: str = Field(alias="POSTGRES_PASSWORD", default="password")
-    postgres_host: str = Field(alias="POSTGRES_HOST", default="localhost")
-    postgres_port: int = Field(alias="POSTGRES_PORT", default=5433)
 
     model_config = SettingsConfigDict(
         env_file=".env",
-        env_file_encoding="utf-8",
         extra="ignore",
-        validate_by_alias=True,
+        env_prefix="LANGGRAPH_CHECKPOINTER_POSTGRES_",
     )
 
+    db: str
+    user: str
+    password: str
+    host: str
+    port: int
+
     @property
-    def postgres_connection_string(self) -> str:
-        """
-        Get the PostgreSQL connection string for LangGraph Checkpointer.
-
-        Returns:
-            str: The connection string in the format postgresql://user:password@host:port/database
-                  This connects to the shared PostgreSQL container hosting multiple databases.
-        """
-        return f"postgresql://{self.postgres_user}:{self.postgres_password}@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+    def connection_string(self) -> str:
+        """Constructs a PostgreSQL connection string from the settings."""
+        return f"postgresql://{self.user}:{self.password}@{self.host}:{self.port}/{self.db}"
 
 
-class UserDatabaseSettings(BaseSettings):
+class QdrantSettings(BaseSettings):
     """
-    Settings for User Database integration with PostgreSQL.
-
-    This configuration enables user profile data persistence by storing user
-    profiles and related data in a PostgreSQL database.
+    Settings for Qdrant vector store.
 
     Attributes:
-        postgres_db (str): Postgres database name for user data.
-        postgres_user (str): PostgreSQL username.
-        postgres_password (str): PostgreSQL password.
-        postgres_host (str): PostgreSQL host address.
-        postgres_port (int): PostgreSQL port number.
+        host (str): Host for Qdrant.
+        port (int): Port for Qdrant.
     """
-
-    postgres_db: str = Field(alias="USER_POSTGRES_DB", default="user_data")
-    postgres_user: str = Field(alias="POSTGRES_USER", default="postgres")
-    postgres_password: str = Field(alias="POSTGRES_PASSWORD", default="password")
-    postgres_host: str = Field(alias="POSTGRES_HOST", default="localhost")
-    postgres_port: int = Field(alias="POSTGRES_PORT", default=5433)
 
     model_config = SettingsConfigDict(
         env_file=".env",
-        env_file_encoding="utf-8",
+        env_prefix="QDRANT_",
         extra="ignore",
-        validate_by_alias=True,
     )
 
-    @property
-    def postgres_connection_string(self) -> str:
-        """
-        Get the PostgreSQL connection string for user database.
+    host: str = "localhost"
+    port: int = 6333
 
-        Returns:
-            str: The connection string in the format postgresql://user:password@host:port/database
-        """
-        return f"postgresql://{self.postgres_user}:{self.postgres_password}@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+    
+class Neo4jSettings(BaseSettings):
+    """
+    Settings for Neo4j graph store.
+
+    Attributes:
+        username (str): Username for Neo4j.
+        password (str): Password for Neo4j.
+        host (str): Host for Neo4j.
+        port (int): Port for Neo4j.
+        url (str): Constructed Neo4j connection URL.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_prefix="NEO4J_",
+        extra="ignore",
+    )
+
+    username: str = "neo4j"
+    password: str
+    host: str = "localhost"
+    http_port: int = 7474
+    bolt_port: int = 7687
+
+    @property
+    def url(self) -> str:
+        """Get the Neo4j connection URL."""
+        return f"neo4j://{self.host}:{self.bolt_port}"
+    
+
+class AISettings(BaseSettings):
+    """
+    Settings for AI-related configurations.
+
+    Attributes:
+        yandex_gpt (YandexGPTSettings): Yandex GPT API settings.
+        yandex_embedder (YandexEmbedderSettings): Yandex Embedder API settings.
+        langfuse (LangfuseSettings): LangFuse API settings.
+        qdrant (QdrantSettings): Qdrant vector store settings.
+        neo4j (Neo4jSettings): Neo4j graph store settings.
+        mem0ai (Mem0aiSettings): Mem0ai long-term memory layer settings.
+    """
+
+    yandex_gpt: YandexGPTSettings = YandexGPTSettings()
+    yandex_embedder: YandexEmbedderSettings = YandexEmbedderSettings()
+    langfuse: LangfuseSettings = LangfuseSettings()
+    qdrant: QdrantSettings = QdrantSettings()
+    neo4j: Neo4jSettings = Neo4jSettings()
+    mem0ai: Mem0aiSettings = Mem0aiSettings()
+
+
+# ============ Main Settings Aggregator ============
 
 
 class Settings(BaseSettings):
@@ -297,31 +311,12 @@ class Settings(BaseSettings):
     Main settings class that holds all application settings.
 
     Attributes:
-        app (CorsSettings): Instance of CorsSettings containing application server settings.
-        yandex_gpt (YandexGPTSettings): Instance of YandexGPTSettings containing
-            Yandex GPT API settings.
-        yandex_embedder (YandexEmbedderSettings): Instance of YandexEmbedderSettings
-            containing Yandex Embedder API settings.
-        langfuse (LangfuseSettings): Instance of LangfuseSettings containing
-            LangFuse API settings.
-        qdrant (QdrantSettings): Instance of QdrantSettings containing Qdrant settings.
-        neo4j (Neo4jSettings): Instance of Neo4jSettings containing Neo4j settings.
-        mem0 (Mem0Settings): Instance of Mem0Settings containing Mem0 settings.
-        langgraph_checkpointer (LanggraphCheckpointerSettings): Instance of
-            LanggraphCheckpointerSettings containing LangGraph Checkpointer settings.
-        user_database (UserDatabaseSettings): Instance of UserDatabaseSettings containing
-            user database settings.
+        app (AppSettings): Instance of AppSettings containing application server settings.
+        ai (AISettings): Instance of AISettings containing AI-related settings.
     """
 
-    cors: CORSSettings = CORSSettings()
-    yandex_gpt: YandexGPTSettings = YandexGPTSettings()
-    yandex_embedder: YandexEmbedderSettings = YandexEmbedderSettings()
-    langfuse: LangfuseSettings = LangfuseSettings()
-    qdrant: QdrantSettings = QdrantSettings()
-    neo4j: Neo4jSettings = Neo4jSettings()
-    mem0: Mem0Settings = Mem0Settings()
-    langgraph_checkpointer: LanggraphCheckpointerSettings = LanggraphCheckpointerSettings()
-    user_database: UserDatabaseSettings = UserDatabaseSettings()
+    app: AppSettings = AppSettings()
+    ai: AISettings = AISettings()
 
 
 # Singleton instance of Settings
