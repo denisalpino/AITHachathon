@@ -20,8 +20,8 @@ from langfuse.langchain import CallbackHandler
 from langgraph.checkpoint.postgres.aio import AsyncConnectionPool, AsyncPostgresSaver
 from langgraph.prebuilt import create_react_agent
 from langgraph_supervisor import create_supervisor
-from ai.agents.user_profile_updater import user_profile_updater_agent
-from ai.agents.user_questionnaire_agent import user_questionnaire_agent_prompt_template
+from ai.agentic.agents.user_profile_updater import user_profile_updater_agent
+from ai.agentic.agents.user_questionnaire_agent import user_questionnaire_agent_prompt_template
 from ai.llm import llm
 from models.user_profile import UserProfile
 from ai.state.start_questionnaire_state import StartQuestionnaireState
