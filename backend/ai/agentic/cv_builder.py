@@ -300,8 +300,9 @@ async def update_user_cv_from_context(user_cv: UserCV, context: str) -> UserCV:
 </convo>""",
             }
         ],
-        "existing": {"SoftSkillsModel": {"soft_skills": user_cv.skills.soft_skills} if user_cv.skills and user_cv.skills.soft_skills else None},
     }
+    if user_cv.skills and user_cv.skills.soft_skills:
+        soft_skills_prompt["existing"] = {"SoftSkillsModel": {"soft_skills": user_cv.skills.soft_skills}}
 
     hard_skills_prompt = {
         "messages": [
@@ -313,8 +314,9 @@ async def update_user_cv_from_context(user_cv: UserCV, context: str) -> UserCV:
 </convo>""",
             }
         ],
-        "existing": {"HardSkillsModel": {"hard_skills": user_cv.skills.hard_skills} if user_cv.skills and user_cv.skills.hard_skills else None},
     }
+    if user_cv.skills and user_cv.skills.hard_skills:
+        hard_skills_prompt["existing"] = {"HardSkillsModel": {"hard_skills": user_cv.skills.hard_skills}}
 
     tools_prompt = {
         "messages": [
@@ -326,8 +328,9 @@ async def update_user_cv_from_context(user_cv: UserCV, context: str) -> UserCV:
 </convo>""",
             }
         ],
-        "existing": {"ToolsModel": {"tools": user_cv.skills.tools} if user_cv.skills and user_cv.skills.tools else None},
     }
+    if user_cv.skills and user_cv.skills.tools:
+        tools_prompt["existing"] = {"ToolsModel": {"tools": user_cv.skills.tools}}
 
     languages_prompt = {
         "messages": [
@@ -339,8 +342,9 @@ async def update_user_cv_from_context(user_cv: UserCV, context: str) -> UserCV:
 </convo>""",
             }
         ],
-        "existing": {"LanguagesModel": {"languages": user_cv.skills.languages} if user_cv.skills and user_cv.skills.languages else None},
     }
+    if user_cv.skills and user_cv.skills.languages:
+        languages_prompt["existing"] = {"LanguagesModel": {"languages": user_cv.skills.languages}}
 
     # Define prompts for SkillsAndExperienceConfirmation with existing data
     achievements_prompt = {
@@ -353,8 +357,9 @@ async def update_user_cv_from_context(user_cv: UserCV, context: str) -> UserCV:
 </convo>""",
             }
         ],
-        "existing": {"AchievementsModel": {"achievements": user_cv.skills_and_experience_confirmation.achievements} if user_cv.skills_and_experience_confirmation and user_cv.skills_and_experience_confirmation.achievements else None},
     }
+    if user_cv.skills_and_experience_confirmation and user_cv.skills_and_experience_confirmation.achievements:
+        achievements_prompt["existing"] = {"AchievementsModel": {"achievements": user_cv.skills_and_experience_confirmation.achievements}}
 
     education_prompt = {
         "messages": [
@@ -366,8 +371,9 @@ async def update_user_cv_from_context(user_cv: UserCV, context: str) -> UserCV:
 </convo>""",
             }
         ],
-        "existing": {"EducationModel": {"education": user_cv.skills_and_experience_confirmation.education} if user_cv.skills_and_experience_confirmation and user_cv.skills_and_experience_confirmation.education else None},
     }
+    if user_cv.skills_and_experience_confirmation and user_cv.skills_and_experience_confirmation.education:
+        education_prompt["existing"] = {"EducationModel": {"education": user_cv.skills_and_experience_confirmation.education}}
 
     portfolio_prompt = {
         "messages": [
@@ -379,8 +385,9 @@ async def update_user_cv_from_context(user_cv: UserCV, context: str) -> UserCV:
 </convo>""",
             }
         ],
-        "existing": {"PortfolioModel": {"portfolio": user_cv.skills_and_experience_confirmation.portfolio} if user_cv.skills_and_experience_confirmation and user_cv.skills_and_experience_confirmation.portfolio else None},
     }
+    if user_cv.skills_and_experience_confirmation and user_cv.skills_and_experience_confirmation.portfolio:
+        portfolio_prompt["existing"] = {"PortfolioModel": {"portfolio": user_cv.skills_and_experience_confirmation.portfolio}}
 
     experience_prompt = {
         "messages": [
@@ -392,8 +399,9 @@ async def update_user_cv_from_context(user_cv: UserCV, context: str) -> UserCV:
 </convo>""",
             }
         ],
-        "existing": {"ExperienceModel": {"experience": user_cv.skills_and_experience_confirmation.experience} if user_cv.skills_and_experience_confirmation and user_cv.skills_and_experience_confirmation.experience else None},
     }
+    if user_cv.skills_and_experience_confirmation and user_cv.skills_and_experience_confirmation.experience:
+        experience_prompt["existing"] = {"ExperienceModel": {"experience": user_cv.skills_and_experience_confirmation.experience}}
 
     # Define prompts for Drivers with existing data
     goal_prompt = {
@@ -406,8 +414,9 @@ async def update_user_cv_from_context(user_cv: UserCV, context: str) -> UserCV:
 </convo>""",
             }
         ],
-        "existing": {"GoalModel": {"goal": user_cv.drivers.goal} if user_cv.drivers and user_cv.drivers.goal else None},
     }
+    if user_cv.drivers and user_cv.drivers.goal:
+        goal_prompt["existing"] = {"GoalModel": {"goal": user_cv.drivers.goal}}
 
     dream_prompt = {
         "messages": [
@@ -419,8 +428,9 @@ async def update_user_cv_from_context(user_cv: UserCV, context: str) -> UserCV:
 </convo>""",
             }
         ],
-        "existing": {"DreamModel": {"dream": user_cv.drivers.dream} if user_cv.drivers and user_cv.drivers.dream else None},
     }
+    if user_cv.drivers and user_cv.drivers.dream:
+        dream_prompt["existing"] = {"DreamModel": {"dream": user_cv.drivers.dream}}
 
     interests_prompt = {
         "messages": [
@@ -432,8 +442,9 @@ async def update_user_cv_from_context(user_cv: UserCV, context: str) -> UserCV:
 </convo>""",
             }
         ],
-        "existing": {"InterestsModel": {"interests": user_cv.drivers.interests} if user_cv.drivers and user_cv.drivers.interests else None},
     }
+    if user_cv.drivers and user_cv.drivers.interests:
+        interests_prompt["existing"] = {"InterestsModel": {"interests": user_cv.drivers.interests}}
 
     # Define prompts for Preferences with existing data
     job_preferences_prompt = {
@@ -446,8 +457,9 @@ async def update_user_cv_from_context(user_cv: UserCV, context: str) -> UserCV:
 </convo>""",
             }
         ],
-        "existing": {"JobPreferencesModel": {"job": user_cv.preferences.job.model_dump()} if user_cv.preferences and user_cv.preferences.job else None},
     }
+    if user_cv.preferences and user_cv.preferences.job:
+        job_preferences_prompt["existing"] = {"JobPreferencesModel": {"job": user_cv.preferences.job.model_dump()}}
 
     education_preferences_prompt = {
         "messages": [
@@ -459,8 +471,9 @@ async def update_user_cv_from_context(user_cv: UserCV, context: str) -> UserCV:
 </convo>""",
             }
         ],
-        "existing": {"EducationPreferencesModel": {"education": user_cv.preferences.education.model_dump()} if user_cv.preferences and user_cv.preferences.education else None},
     }
+    if user_cv.preferences and user_cv.preferences.education:
+        education_preferences_prompt["existing"] = {"EducationPreferencesModel": {"education": user_cv.preferences.education.model_dump()}}
 
     # Invoke all extractors concurrently
     results = await asyncio.gather(
@@ -496,6 +509,11 @@ async def update_user_cv_from_context(user_cv: UserCV, context: str) -> UserCV:
 
     job_preferences = results[11]["responses"][0].job if results[11]["responses"] else (user_cv.preferences.job if user_cv.preferences else None)
     education_preferences = results[12]["responses"][0].education if results[12]["responses"] else (user_cv.preferences.education if user_cv.preferences else None)
+
+    from pprint import pprint
+    for r in results:
+        print("--------------------------------")
+        pprint(r)
 
     # Construct models
     skills = Skills(

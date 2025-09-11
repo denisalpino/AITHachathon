@@ -7,7 +7,7 @@ class EducationLevel(str, Enum):
     DOCTOR = "Докторантура"
     POSTDOC = "Постдокторантура"
     LANGUAGE_COURSE = "Языковой курс"
-    VOCATIONAL_COURSE = "Профессиональный курсй"
+    VOCATIONAL_COURSE = "Профессиональный курс"
     ONLINE_COURSE = "Онлайн-курс"
     PROFESSIONAL_RETRAINING = "Профессиональная переподготовка"
     ADVANCED_TRAINING = "Повышение квалификации"
@@ -49,12 +49,11 @@ class JobType(str, Enum):
     FREELANCE = "Фриланс"
 
 
-class SalaryUnit(Enum):
+class SalaryUnit(str, Enum):
     # TODO: Add more units based on vacancies
     USD = "Доллар США"
     RUB = "Рубль"
     YEN = "Йена"
-    ...
 
 
 class CompanySize(str, Enum):
@@ -71,7 +70,7 @@ class WorkSchedule(str, Enum):
     SHIFT = "Сменный"
 
 
-class EducationFormat(Enum):
+class EducationFormat(str, Enum):
     ONLINE = "Онлайн"
     HYBRID = "Гибрид"
     OFFLINE = "Оффлайн"

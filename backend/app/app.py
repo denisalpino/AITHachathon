@@ -13,7 +13,7 @@ from typing import Dict
 
 import pdfplumber  # Added for PDF text extraction
 from pydantic import BaseModel
-from fastapi import FastAPI, UploadFile, File
+from fastapi import FastAPI, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from langchain_core.tools.structured import StructuredTool
@@ -30,7 +30,7 @@ sys.path.insert(0, "..")
 from core.logging import setup_logger
 from core.settings import settings
 from ai.agentic.cv_builder import extract_user_cv_from_context
-from ai.agentic.onboarding import onboarding_prompt_template, onboarding_tools, OnboardingState
+from ai.agentic.onboarding import onboarding_prompt_template, onboarding_tools, OnboardingState, set_users_storage
 from data.models.user.user import UserCV, User
 
 # Global in-memory storage for users
@@ -93,6 +93,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
         # Set up onboarding agent
         await app.state.logger.info("Setting up onboarding agent...")
+        # Set the users storage for the onboarding module
+        set_users_storage(users)
         app.state.onboarding = create_react_agent(
             model=llm,
             tools=onboarding_tools,
@@ -549,15 +551,40 @@ async def process_resume(user_id: str, resume: UploadFile = File(...)):
 
 
 @app.post("/chat/onboarding")
-async def chat_onboarding(message: str, thread_id: str, user_id: str) -> StreamingResponse:
+async def chat_onboarding(message: str = Form(...), thread_id: str = Form(...), user_id: str = Form(...)) -> StreamingResponse:
     """Chat with the onboarding agent."""
     logger = app.state.logger
     await logger.info(f"Received onboarding chat message: {message}")
 
     # Prepare inputs and configuration for the agent call
+    # Get current CV if user exists
+    current_cv = None
+    missing_fields = []
+    required_missing_fields = []
+
+    if user_id in users and users[user_id].cv:
+        user_cv = users[user_id].cv
+        current_cv = user_cv.model_dump()
+
+        # Get completeness information
+        completeness_info = await get_required_field_completeness(user_cv)
+        all_fields_info = await get_all_field_status(user_cv)
+
+        # Extract missing fields
+        missing_fields = [field["field"] for field in all_fields_info["missing_fields"]]
+        required_missing_fields = completeness_info["required_missing"]
+    else:
+        # If no CV, all required fields are missing
+        required_missing_fields = REQUIRED_FIELDS.copy()
+        missing_fields = REQUIRED_FIELDS.copy()
+
     inputs = {
         "messages": [{"role": "user", "content": message}],
         "user_id": user_id,
+        "cv": current_cv if current_cv else "Профиль не создан",
+        "cv_text": json.dumps(current_cv, indent=2) if current_cv else "Профиль не создан",
+        "missing_fields": ", ".join(missing_fields) if missing_fields else "Нет пропущенных полей",
+        "required_missing_fields": ", ".join(required_missing_fields) if required_missing_fields else "Все требуемые поля заполнены",
     }
     config = {
         "configurable": {"thread_id": thread_id, "user_id": user_id},
