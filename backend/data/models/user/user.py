@@ -8,8 +8,8 @@ from .roadmap import Roadmap
 
 class User(BaseModel):
     # Main user information accquired during onboarding
-    cv: UserCV = Field(..., description="Резюме пользователя")
+    cv: UserCV | None = Field(None, description="Резюме пользователя")
 
     # Optional skill gap analysis to identify areas for improvement
-    gap: Optional[GapAnalysis] = Field(None, description="Анализ недостатков по навыкам")
-    roadmap: Optional[Roadmap] = Field(None, description="Roadmap: цели и шаги")
+    gap: GapAnalysis | None = Field(None, description="Анализ недостатков по навыкам")
+    roadmap: Roadmap | None = Field(None, description="Roadmap: цели и шаги")

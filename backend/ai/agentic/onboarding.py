@@ -15,9 +15,9 @@ from langgraph.prebuilt.chat_agent_executor import AgentState
 
 sys.path.append(".")
 
-from data.pydantic.models.user.cv.cv import UserCV
+from data.models.user.cv.cv import UserCV
 from ai.llm import llm
-from ai.agentic.cv_builder import user_cv_builder
+from ai.agentic.cv_builder import extract_user_cv_from_context, update_user_cv_from_context
 
 
 # ========= State =========
@@ -32,22 +32,20 @@ class OnboardingState(AgentState):
 # ======== Tools ========
 
 
-user_cv_builder = user_cv_builder.compile()
-
-
-async def call_cv_builder(state: Annotated[dict, InjectedState], tool_call_id: Annotated[str, InjectedToolCallId]) -> bool:
+async def call_cv_builder(state: Annotated[dict, InjectedState], tool_call_id: Annotated[str, InjectedToolCallId]) -> Command:
     """Call the CV Builder workflow to extract structured CV data."""
-    
-    result = user_cv_builder.ainvoke(
-        {
-            "text": str(state["messages"]),
-            "iterations_left": 3
-        },
-    )
-    
+
+    context = str(state["messages"])
+    existing_cv = state.get("cv")
+
+    if existing_cv:
+        cv = await update_user_cv_from_context(existing_cv, context)
+    else:
+        cv = await extract_user_cv_from_context(context)
+
     return Command(
         update={
-            "cv": result["cv"],
+            "cv": cv,
             "messages": [ToolMessage("Extracted cv from messages", tool_call_id=tool_call_id)],
         }
     )
@@ -100,11 +98,3 @@ onboarding_prompt_template = ChatPromptTemplate.from_messages(
         MessagesPlaceholder("messages"),
     ]
 )
-
-# Use in app.state
-# onboarding = create_react_agent(
-#     llm=llm,
-#     tools=onboarding_tools,
-#     prompt_template=onboarding_prompt_template,
-#     state_schema=OnboardingState,
-# )

@@ -8,13 +8,13 @@ from .preferences import Preferences
 
 
 class UserCV(BaseModel):
-    skills: Skills = Field(..., description="Навыки пользователя")
-    skills_and_experience_confirmation: SkillsAndExperienceConfirmation = Field(
-        ..., description="Подтверждение навыков и опыта пользователя"
+    skills: Skills | None = Field(None, description="Навыки пользователя")
+    skills_and_experience_confirmation: SkillsAndExperienceConfirmation | None = Field(
+        None, description="Подтверждение навыков и опыта пользователя"
     )
-    drivers: Optional[Drivers] = Field(
+    drivers: Drivers | None = Field(
         None, description="Описание личных целей и мотивации пользователя"
     )
-    preferences: Optional[Preferences] = Field(
+    preferences: Preferences | None = Field(
         None, description="Предпочтения по работе и обучению"
     )

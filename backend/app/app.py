@@ -21,7 +21,7 @@ from langgraph.checkpoint.postgres.aio import AsyncConnectionPool, AsyncPostgres
 from langfuse.langchain import CallbackHandler
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.prebuilt import create_react_agent
-from ai.agentic.cv_builder import user_cv_builder
+from ai.agentic.cv_builder import extract_user_cv_from_context
 from ai.agentic.onboarding import onboarding_prompt_template, onboarding_tools, OnboardingState
 from ai.llm import llm
 
@@ -31,11 +31,9 @@ sys.path.insert(0, "..")
 from core.logging import setup_logger
 from core.settings import settings
 
+
 # Global in-memory storage for users
 users = {}
-
-
-# TODO: Move all agent-related code to a separate module
 
 
 @asynccontextmanager
@@ -79,10 +77,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             base_url=settings.ai.yandex_gpt.base_url,
             model_name=settings.ai.yandex_gpt.model_name,
         )
-
-        # Set up CV builder agent
-        await app.state.logger.info("Setting up CV builder agent...")
-        app.state.cv_builder = user_cv_builder.compile()
 
         # Set up onboarding agent
         await app.state.logger.info("Setting up onboarding agent...")
@@ -139,18 +133,7 @@ async def get_user_profile(user_id: str):
     await logger.info(f"Getting user profile for: {user_id}")
 
     if user_id not in users:
-        users[user_id] = {
-            "user_id": user_id,
-            "profile": {
-                "hard_skills": [],
-                "soft_skills": [],
-                "tools": [],
-                "achievements": [],
-                "education": [],
-                "portfolio": [],
-                "experience": [],
-            }
-        }
+        return {"error": "User not found"}
 
     profile_data = users[user_id]["profile"]
     profile_data["user_id"] = user_id
@@ -176,27 +159,14 @@ async def process_resume(resume: UploadFile = File(...)):
         await logger.info(f"Extracted PDF text: {pdf_text[:500]}...")  # Log first 500 chars
 
         # Use CV builder agent to extract structured data
-        result = await app.state.cv_builder.ainvoke({
-            "text": pdf_text,
-            "iterations_left": 3
-        })
+        cv = await extract_user_cv_from_context(pdf_text)
 
-        cv = result.get("cv")
-        if cv:
-            # Return the extracted CV
-            response = {
-                "cv": cv.model_dump(),
-                "isFull": True,  # Assume full if extracted
-                "extractedFields": list(cv.model_dump().keys()),
-                "missingFields": []
-            }
-        else:
-            response = {
-                "error": "Failed to extract CV",
-                "extractedFields": [],
-                "missingFields": ["all"],
-                "isFull": False,
-            }
+        response = {
+            "cv": cv.model_dump(),
+            "isFull": False,
+            "extractedFields": list(cv.model_dump().keys()),
+            "missingFields": []
+        }
 
         return response
 
