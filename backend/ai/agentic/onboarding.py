@@ -8,53 +8,70 @@ from langchain.prompts import SystemMessagePromptTemplate, ChatPromptTemplate, M
 from trustcall import create_extractor
 from langgraph.types import Command
 from langchain.tools import StructuredTool
-from langgraph.prebuilt import InjectedState
+from langchain_core.tools import tool, InjectedToolCallId
+from langchain_core.messages import ToolMessage
+from langgraph.prebuilt import InjectedState, create_react_agent
+from langgraph.prebuilt.chat_agent_executor import AgentState
 
 sys.path.append(".")
 
 from data.pydantic.models.user.cv.cv import UserCV
 from ai.llm import llm
+from ai.agentic.cv_builder import user_cv_builder
 
 
 # ========= State =========
 
 
-class OnboardingState(TypedDict):
+class OnboardingState(AgentState):
     """State for Onboarding workflow."""
-    messages: list[Dict[str, Any]]
     user_id: str
     cv: Optional[UserCV]
-    iterations_left: int = 3
     
 
 # ======== Tools ========
 
 
-async def call_cv_builder(state: Annotated[dict, InjectedState]) -> Optional[UserCV]:
+user_cv_builder = user_cv_builder.compile()
+
+
+async def call_cv_builder(state: Annotated[dict, InjectedState], tool_call_id: Annotated[str, InjectedToolCallId]) -> bool:
     """Call the CV Builder workflow to extract structured CV data."""
+    
+    result = user_cv_builder.ainvoke(
+        {
+            "text": str(state["messages"]),
+            "iterations_left": 3
+        },
+    )
+    
     return Command(
-        goto="cv_builder",
-        graph=Command.PARENT,
-        update={"iterations_left": state.get("iterations_left", 0) - 1},
+        update={
+            "cv": result["cv"],
+            "messages": [ToolMessage("Extracted cv from messages", tool_call_id=tool_call_id)],
+        }
     )
 
 
-async def finalize_onboarding(state: Annotated[dict, InjectedState]) -> OnboardingState:
+async def finalize_onboarding(state: Annotated[dict, InjectedState], tool_call_id: Annotated[str, InjectedToolCallId]) -> Command:
     """Finalize onboarding by ensuring CV is present."""
-    if state.get("cv") is None:
-        raise ValueError("No CV provided.")
-    return state
+    return Command(
+        update={
+            "goto": END,
+            "messages": [ToolMessage("Finalized onboarding", tool_call_id=tool_call_id)],
+        }
+    )
 
 
 onboarding_tools = [
     StructuredTool(
         name="call_cv_builder",
-        description="Use this tool to pass messages to the CV Builder workflow and save the extracted CV.",
+        description="Используйте этот инструмент для передачи сообщений в рабочий процесс CV Builder и сохранения извлеченного CV.",
         coroutine=call_cv_builder,
     ),
     StructuredTool(
         name="finalize_onboarding",
-        description="Use this tool to finalize the onboarding process once all information is collected.",
+        description="Используйте этот инструмент для завершения процесса онбординга после сбора всей информации.",
         coroutine=finalize_onboarding,
     ),
 ]
@@ -82,26 +99,10 @@ onboarding_prompt_template = ChatPromptTemplate.from_messages(
     ]
 )
 
-async def onboarding_node(state: OnboardingState) -> OnboardingState:
-    return await llm.ainvoke(
-        onboarding_prompt_template.format_prompt(
-            cv=state.get("cv").model_dump_json(indent=2) if state.get("cv") else "Профиль пуст"
-        ).to_messages()
-    ).model_dump()
-
-
-# ===== Edges =====
-
-
-async def onboarding_edge(state: OnboardingState) -> str:
-    if state.get("iterations_left", 0) <= 0:
-        return END
-    if state.get("cv") is None:
-        return "call_cv_builder"
-    return "onboarding"
-
-
-# ======== Onboarding Workflow ========
-
-
-onboarding = StateGraph(state_schema=OnboardingState)
+# Use in app.state
+# onboarding = create_react_agent(
+#     llm=llm,
+#     tools=onboarding_tools,
+#     prompt_template=onboarding_prompt_template,
+#     state_schema=OnboardingState,
+# )
