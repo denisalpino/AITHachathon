@@ -16,7 +16,7 @@ const Chat: React.FC = () => {
     setThreadId,
     sendMessage,
     messagesEndRef
-  } = useChat('/chat_base_agent');
+  } = useChat('/chat/onboarding');
 
   return (
     <div className="App">

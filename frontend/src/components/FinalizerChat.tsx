@@ -16,7 +16,7 @@ const FinalizerChat: React.FC = () => {
     setThreadId,
     sendMessage,
     messagesEndRef
-  } = useChat('/chat_start_questionnaire_finalizer');
+  } = useChat('/chat/onboarding');
 
   return (
     <div className="App">
