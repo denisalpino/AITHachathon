@@ -1,5 +1,5 @@
 version = 1
-revision = 2
+revision = 3
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.13'",
@@ -48,6 +48,7 @@ dependencies = [
     { name = "langgraph" },
     { name = "langgraph-checkpoint-postgres" },
     { name = "mem0ai" },
+    { name = "neo4j" },
     { name = "pydantic-settings" },
     { name = "rank-bm25" },
     { name = "yandexcloud" },
@@ -70,6 +71,7 @@ requires-dist = [
     { name = "langgraph", specifier = ">=0.6.6" },
     { name = "langgraph-checkpoint-postgres", specifier = ">=2.0.23" },
     { name = "mem0ai", specifier = ">=0.1.116" },
+    { name = "neo4j", specifier = ">=5.28.2" },
     { name = "pydantic-settings", specifier = ">=2.10.1" },
     { name = "rank-bm25", specifier = ">=0.2.2" },
     { name = "yandexcloud", specifier = ">=0.358.0" },
