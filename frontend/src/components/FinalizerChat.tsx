@@ -4,6 +4,7 @@ import { useChat } from '../hooks/useChat';
 import Settings from './Settings';
 import Message from './Message';
 import ChatInput from './ChatInput';
+import Header from './Header';
 
 interface RequiredField {
   path: string;
@@ -98,7 +99,10 @@ const FinalizerChat: React.FC = () => {
 
   return (
     <div className="App">
-      <h2>Complete Your Profile</h2>
+      <Header
+        title="Завершите ваш профиль"
+        subtitle="Общайтесь с ИИ для заполнения недостающей информации"
+      />
       <Settings
         userId={userId}
         setUserId={setUserId}
@@ -127,13 +131,13 @@ const FinalizerChat: React.FC = () => {
         {/* Side Panel */}
         <div className="chat-sidebar">
           <div className="sidebar-content">
-            <h3>Profile Completeness</h3>
+            <h3>Полнота профиля</h3>
 
             {completenessData ? (
               <>
                 <div className="sidebar-completeness">
                   <div className="completeness-item">
-                    <span className="completeness-label">Overall Progress</span>
+                    <span className="completeness-label">Общий прогресс</span>
                     <div className="progress-bar">
                       <div
                         className="progress-fill"
@@ -144,7 +148,7 @@ const FinalizerChat: React.FC = () => {
                   </div>
 
                   <div className="completeness-item">
-                    <span className="completeness-label">Required Fields</span>
+                    <span className="completeness-label">Обязательные поля</span>
                     <div className="progress-bar">
                       <div
                         className={`progress-fill ${completenessData.requiredCompleteness >= 0.8 ? 'complete' : 'incomplete'}`}
@@ -158,71 +162,81 @@ const FinalizerChat: React.FC = () => {
                 </div>
 
                 <div className="sidebar-sections">
-                  <h4>All Fields Status</h4>
+                  <h4>Статус всех полей</h4>
 
                   <div className="status-item">
-                    <span className="status-label">✅ Extracted</span>
+                    <span className="status-label">✅ Извлечено</span>
                     <span className="status-count">{allFieldsData?.total_extracted || 0} / {allFieldsData?.total_fields || 0}</span>
                   </div>
 
                   <div className="status-item">
-                    <span className="status-label">❌ Missing</span>
+                    <span className="status-label">❌ Отсутствует</span>
                     <span className="status-count">{allFieldsData?.total_missing || 0}</span>
                   </div>
 
                   <div className="status-item">
-                    <span className="status-label">🔴 Required Missing</span>
+                    <span className="status-label">🔴 Обязательных отсутствует</span>
                     <span className="status-count">{completenessData?.requiredMissing?.length || 0}</span>
                   </div>
 
                   {allFieldsData?.extracted_fields && allFieldsData.extracted_fields.length > 0 && (
                     <div className="sidebar-completed">
-                      <h5>Extracted Fields</h5>
-                      <ul>
-                        {allFieldsData.extracted_fields.slice(0, 3).map((field: any, index: number) => (
-                          <li key={index} className="completed-item">
-                            ✅ {field.required && <span className="required-tag">[REQ]</span>} {field.field}
-                          </li>
-                        ))}
-                        {allFieldsData.extracted_fields.length > 3 && (
-                          <li className="completed-item">... and {allFieldsData.extracted_fields.length - 3} more</li>
-                        )}
-                      </ul>
+                      <h5>Извлеченные поля</h5>
+                      <div className="scrollable-list">
+                        <ul>
+                          {allFieldsData.extracted_fields.map((field: any, index: number) => (
+                            <li key={index} className="completed-item">
+                              ✅ {field.required && <span className="required-tag">[REQ]</span>} {field.field}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
                     </div>
                   )}
                 </div>
 
                 {allFieldsData?.missing_fields && allFieldsData.missing_fields.length > 0 ? (
-                  <div className="sidebar-missing">
-                    <h4>Missing Fields</h4>
-                    <ul>
-                      {allFieldsData.missing_fields.slice(0, 5).map((field: any, index: number) => (
-                        <li key={index} className="missing-item">
-                          ❌ {field.required && <span className="required-tag">[REQ]</span>} {field.field}
-                        </li>
-                      ))}
-                      {allFieldsData.missing_fields.length > 5 && (
-                        <li className="missing-item">... and {allFieldsData.missing_fields.length - 5} more</li>
-                      )}
-                    </ul>
-                    <p className="missing-note">Complete required fields to proceed to the main menu.</p>
-                  </div>
-                ) : (
-                  <div className="sidebar-complete">
-                    <h4>🎉 All Required Fields Complete!</h4>
-                    <p>Your profile is ready for the main application.</p>
-                    <button
-                      className="proceed-to-main-btn"
-                      onClick={() => navigate('/')}
-                    >
-                      Proceed to Main Menu
-                    </button>
-                  </div>
-                )}
+                   <div className="sidebar-missing">
+                     <h4>Отсутствующие поля</h4>
+                     <div className="scrollable-list">
+                       <ul>
+                         {allFieldsData.missing_fields.map((field: any, index: number) => (
+                           <li key={index} className="missing-item">
+                             ❌ {field.required && <span className="required-tag">[ОБЯЗ]</span>} {field.field}
+                           </li>
+                         ))}
+                       </ul>
+                     </div>
+                     {completenessData?.requiredMissing?.length === 0 ? (
+                       <div className="proceed-section">
+                         <p className="missing-note">Все обязательные поля заполнены! Вы можете перейти к главному меню.</p>
+                         <button
+                           className="proceed-to-main-btn"
+                           onClick={() => navigate('/')}
+                         >
+                           Перейти к главному меню
+                         </button>
+                       </div>
+                     ) : (
+                       <p className="missing-note">Заполните обязательные поля, чтобы перейти к главному меню.</p>
+                     )}
+                   </div>
+                 ) : (
+                   <div className="sidebar-complete">
+                     <h4>🎉 Все поля заполнены!</h4>
+                     <p>Ваш профиль готов к использованию в основном приложении.</p>
+                     <button
+                       className="proceed-to-main-btn"
+                       onClick={() => navigate('/')}
+                     >
+                       Перейти к главному меню
+                     </button>
+                   </div>
+                 )}
               </>
             ) : (
               <div className="sidebar-loading">
-                <p>Loading profile data...</p>
+                <p>Загрузка данных профиля...</p>
               </div>
             )}
           </div>

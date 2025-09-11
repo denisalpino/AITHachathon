@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import Header from './Header';
 
 const ResumeProcessingResult: React.FC = () => {
   const navigate = useNavigate();
@@ -9,7 +10,7 @@ const ResumeProcessingResult: React.FC = () => {
   const result = location.state?.result;
 
   if (!result) {
-    navigate('/start-questionnaire');
+    navigate('/onboarding');
     return null;
   }
 
@@ -18,7 +19,7 @@ const ResumeProcessingResult: React.FC = () => {
   };
 
   const handleFinalizeInfo = () => {
-    navigate('/start-questionnaire/finalizer-chat', { state: { userId: location.state?.userId } });
+    navigate('/onboarding/chat', { state: { userId: location.state?.userId } });
   };
 
   const overallCompleteness = result.overallCompleteness || 0;
@@ -33,12 +34,15 @@ const ResumeProcessingResult: React.FC = () => {
 
   return (
     <div className="resume-result">
-      <h1>Resume Processing Complete</h1>
+      <Header
+        title="Обработка резюме завершена"
+        subtitle="Ваш профиль был проанализирован и обработан"
+      />
 
       {/* Completeness Overview */}
       <div className="completeness-overview">
         <div className="completeness-item">
-          <h3>Overall Profile Completeness</h3>
+          <h3>Общая полнота профиля</h3>
           <div className="progress-bar">
             <div
               className="progress-fill"
@@ -46,11 +50,11 @@ const ResumeProcessingResult: React.FC = () => {
             ></div>
           </div>
           <span className="percentage">{Math.round(overallCompleteness * 100)}%</span>
-          <p className="field-count">{filledFields} of {totalFields} fields filled</p>
+          <p className="field-count">{filledFields} из {totalFields} полей заполнено</p>
         </div>
 
         <div className="completeness-item">
-          <h3>Required Fields Completeness</h3>
+          <h3>Полнота обязательных полей</h3>
           <div className="progress-bar">
             <div
               className={`progress-fill ${allRequiredComplete ? 'complete' : 'incomplete'}`}
@@ -60,7 +64,7 @@ const ResumeProcessingResult: React.FC = () => {
           <span className={`percentage ${allRequiredComplete ? 'complete' : 'incomplete'}`}>
             {Math.round(requiredCompleteness * 100)}%
           </span>
-          <p className="field-count">{requiredPresented.length} of {requiredFields.length} required fields filled</p>
+          <p className="field-count">{requiredPresented.length} из {requiredFields.length} обязательных полей заполнено</p>
         </div>
       </div>
 
@@ -70,22 +74,22 @@ const ResumeProcessingResult: React.FC = () => {
 
         <div className="fields-summary">
           <div className="summary-item">
-            <span className="summary-label">Total Fields:</span>
+            <span className="summary-label">Всего полей:</span>
             <span className="summary-value">{allFields.total_fields || totalFields}</span>
           </div>
           <div className="summary-item">
-            <span className="summary-label">Extracted:</span>
+            <span className="summary-label">Извлечено:</span>
             <span className="summary-value">{allFields.total_extracted || filledFields}</span>
           </div>
           <div className="summary-item">
-            <span className="summary-label">Missing:</span>
+            <span className="summary-label">Отсутствует:</span>
             <span className="summary-value">{allFields.total_missing || (totalFields - filledFields)}</span>
           </div>
         </div>
 
         {allFields.extracted_fields && allFields.extracted_fields.length > 0 && (
           <div className="extracted-fields">
-            <h4>✅ Extracted Information</h4>
+            <h4>✅ Извлеченная информация</h4>
             <ul>
               {allFields.extracted_fields.map((field: any, index: number) => (
                 <li key={index} className={field.required ? 'required-field' : 'optional-field'}>
@@ -100,7 +104,7 @@ const ResumeProcessingResult: React.FC = () => {
 
         {allFields.missing_fields && allFields.missing_fields.length > 0 && (
           <div className="missing-fields">
-            <h4>❌ Missing Information</h4>
+            <h4>❌ Отсутствующая информация</h4>
             <ul>
               {allFields.missing_fields.map((field: any, index: number) => (
                 <li key={index} className={field.required ? 'required-field' : 'optional-field'}>
@@ -116,28 +120,28 @@ const ResumeProcessingResult: React.FC = () => {
 
       {allRequiredComplete ? (
         <div className="success-message">
-          <h2>✅ All required information extracted successfully!</h2>
-          <p>Your profile has all the essential information needed and is ready to use.</p>
-          <button onClick={() => navigate('/')}>Continue to Home</button>
+          <h2>✅ Вся необходимая информация успешно извлечена!</h2>
+          <p>Ваш профиль содержит всю необходимую информацию и готов к использованию.</p>
+          <button onClick={() => navigate('/')}>Вернуться на главную</button>
         </div>
       ) : (
         <div className="partial-result">
-          <h2>⚠️ Partial Information Extracted</h2>
+          <h2>⚠️ Извлечена частичная информация</h2>
 
           <div className="extraction-summary">
-            <p>Your CV information has been processed. The completeness percentage shows how many fields have been filled out of the total available fields in your profile.</p>
+            <p>Информация из вашего резюме была обработана. Процент полноты показывает, сколько полей было заполнено из общего количества доступных полей в вашем профиле.</p>
           </div>
 
           <div className="warning-message">
-            <p><strong>Important:</strong> Some required information is missing. You can proceed anyway, but the AI assistant can help you complete the missing required fields for better recommendations.</p>
+            <p><strong>Важно:</strong> Некоторые обязательные данные отсутствуют. Вы можете продолжить, но ИИ-ассистент поможет вам заполнить недостающие обязательные поля для лучших рекомендаций.</p>
           </div>
 
           <div className="options">
             <button onClick={handleProceedAnyway} className="proceed-btn">
-              Proceed with Incomplete Profile
+              Продолжить с неполным профилем
             </button>
             <button onClick={handleFinalizeInfo} className="finalize-btn">
-              Complete Missing Info with AI Assistant
+              Заполнить недостающую информацию с ИИ-ассистентом
             </button>
           </div>
         </div>

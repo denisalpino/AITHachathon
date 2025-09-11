@@ -1,16 +1,17 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import Header from './Header';
 
 const Home: React.FC = () => {
   return (
     <div className="home">
-      <h1>Welcome to the AI Assistant</h1>
+      <Header
+        title="Добро пожаловать в ИИ-Ассистент"
+        subtitle="Выберите, как вы хотите начать работу с профилем"
+      />
       <div className="navigation">
-        <Link to="/start-questionnaire">
-          <button>Start Questionnaire</button>
-        </Link>
-        <Link to="/chat">
-          <button>Go to Chat</button>
+        <Link to="/onboarding">
+          <button>Начать опрос</button>
         </Link>
       </div>
     </div>

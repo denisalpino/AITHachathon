@@ -21,11 +21,18 @@ const ChatInput: React.FC<ChatInputProps> = ({ input, setInput, onSendMessage, i
         value={input}
         onChange={(e) => setInput(e.target.value)}
         onKeyPress={handleKeyPress}
-        placeholder="Type a message..."
+        placeholder="Введите сообщение..."
         disabled={isLoading}
       />
       <button onClick={onSendMessage} disabled={isLoading}>
-        Send
+        {isLoading ? (
+          <>
+            <div className="spinner-inline"></div>
+            Отправка...
+          </>
+        ) : (
+          'Отправить'
+        )}
       </button>
     </div>
   );

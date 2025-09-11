@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import Header from './Header';
 
 const StartQuestionnaire: React.FC = () => {
   const [isUploading, setIsUploading] = useState(false);
@@ -68,7 +69,7 @@ const StartQuestionnaire: React.FC = () => {
       }
 
       // Navigate to result page with the processing result and user_id
-      navigate('/start-questionnaire/result', { state: { result, userId } });
+      navigate('/onboarding/result', { state: { result, userId } });
     } catch (error) {
       console.error('Error uploading resume:', error);
       const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
@@ -80,14 +81,13 @@ const StartQuestionnaire: React.FC = () => {
 
   return (
     <div className="start-questionnaire">
-      <h1>Start Questionnaire</h1>
+      <Header
+        title="Начать опрос"
+        subtitle="Загрузите ваше резюме для автоматического заполнения профиля"
+      />
       <div className="options">
         <div className="option">
-          <h3>Fill Profile Manually</h3>
-          <button disabled>Coming Soon</button>
-        </div>
-        <div className="option">
-          <h3>Upload Resume (PDF)</h3>
+          <h3>Загрузить резюме (PDF)</h3>
           <input
             type="file"
             accept=".pdf"
@@ -98,9 +98,9 @@ const StartQuestionnaire: React.FC = () => {
             onClick={handleUpload}
             disabled={!selectedFile || isUploading}
           >
-            {isUploading ? 'Processing...' : 'Upload Resume'}
+            {isUploading ? 'Обработка...' : 'Загрузить резюме'}
           </button>
-          {isUploading && <div className="spinner">Processing your resume...</div>}
+          {isUploading && <div className="spinner">Обрабатываем ваше резюме...</div>}
         </div>
       </div>
     </div>

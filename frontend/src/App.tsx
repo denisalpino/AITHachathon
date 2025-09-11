@@ -14,9 +14,9 @@ const App: React.FC = () => {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/chat" element={<Chat />} />
-          <Route path="/start-questionnaire" element={<StartQuestionnaire />} />
-          <Route path="/start-questionnaire/result" element={<ResumeProcessingResult />} />
-          <Route path="/start-questionnaire/finalizer-chat" element={<FinalizerChat />} />
+          <Route path="/onboarding" element={<StartQuestionnaire />} />
+          <Route path="/onboarding/result" element={<ResumeProcessingResult />} />
+          <Route path="/onboarding/chat" element={<FinalizerChat />} />
         </Routes>
       </div>
     </Router>
