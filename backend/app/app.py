@@ -9,8 +9,10 @@ import json
 import sys
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from typing import Dict
 
 import pdfplumber  # Added for PDF text extraction
+from pydantic import BaseModel
 from fastapi import FastAPI, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
@@ -21,19 +23,30 @@ from langgraph.checkpoint.postgres.aio import AsyncConnectionPool, AsyncPostgres
 from langfuse.langchain import CallbackHandler
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.prebuilt import create_react_agent
-from ai.agentic.cv_builder import extract_user_cv_from_context
-from ai.agentic.onboarding import onboarding_prompt_template, onboarding_tools, OnboardingState
-from ai.llm import llm
 
 # Add parent directory to sys.path for local imports
 sys.path.insert(0, "..")
 
 from core.logging import setup_logger
 from core.settings import settings
-
+from ai.agentic.cv_builder import extract_user_cv_from_context
+from ai.agentic.onboarding import onboarding_prompt_template, onboarding_tools, OnboardingState
+from data.models.user.user import UserCV, User
 
 # Global in-memory storage for users
-users = {}
+users: Dict[str, User] = {}
+
+# Define required fields for CV completeness
+REQUIRED_FIELDS = [
+    "skills",
+    "skills.hard_skills",
+    "skills.soft_skills",
+    "drivers",
+    "drivers.goal",
+    "preferences",
+    "preferences.job"
+]
+
 
 
 @asynccontextmanager
@@ -49,7 +62,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Startup
     await app.state.logger.info("Starting up application...")
 
-    # Initialize LangFuse for tracing and monitoring
+    # Initialize LangFuse for tracing the UserCV."and monitoring
     await app.state.logger.info("Initializing LangFuse client for tracing...")
     app.state.langfuse_client = Langfuse(
         public_key=settings.ai.langfuse.public_key,
@@ -117,32 +130,376 @@ async def init_user(user_id: str):
     await logger.info(f"Initializing user: {user_id}")
 
     if user_id not in users:
-        users[user_id] = {"user_id": user_id, "profile": {}}
+        users[user_id] = User()
 
-    return {
-        "success": True,
-        "user_id": user_id,
-        "message": "User initialized successfully",
-    }
+        return {
+            "success": True,
+            "user_id": user_id,
+            "message": "User initialized successfully",
+        }
+    
+    else:
+        return {
+            "success": False,
+            "user_id": user_id,
+            "message": "User already exists",
+        }
 
 
-@app.get("/user_profile/{user_id}")
+@app.get("/user/{user_id}")
 async def get_user_profile(user_id: str):
     """Get user profile by user_id."""
     logger = app.state.logger
     await logger.info(f"Getting user profile for: {user_id}")
 
     if user_id not in users:
-        return {"error": "User not found"}
+        return {
+            "success": False,
+            "message": "User not found",
+        }
 
-    profile_data = users[user_id]["profile"]
-    profile_data["user_id"] = user_id
+    user = users[user_id]
+    user_data = user.model_dump()
 
-    return {"success": True, "profile": profile_data}
+    # Calculate completeness if CV exists
+    completeness_data = None
+    all_fields_data = None
+    if user.cv:
+        overall_completeness = await get_object_completeness(user.cv)
+        required_completeness = await get_required_field_completeness(user.cv)
+        all_fields_status = await get_all_field_status(user.cv)
+        completeness_data = {
+            **overall_completeness,
+            **required_completeness,
+        }
+        all_fields_data = all_fields_status
+
+    return {
+        "success": True,
+        "user_id": user_id,
+        "user_data": user_data,
+        "completeness": completeness_data,
+        "all_fields": all_fields_data,
+    }
+
+
+async def get_object_completeness(object: BaseModel) -> dict:
+    """
+    Get object completeness by counting non-None fields recursively.
+    Simplified version that just uses the model structure to determine what fields exist.
+    """
+
+    def _count_filled_fields(obj: BaseModel) -> int:
+        """Recursively count non-None fields in the model."""
+        count = 0
+        for field_name, field_info in obj.model_fields.items():
+            value = getattr(obj, field_name)
+            if value is not None:
+                if isinstance(value, list):
+                    if value:  # Non-empty list
+                        count += 1  # Count the list field itself
+                elif isinstance(value, BaseModel):
+                    # For nested models, recursively count filled sub-fields
+                    count += _count_filled_fields(value)
+                else:
+                    # For other types, count if not None
+                    count += 1
+        return count
+
+    def _count_total_fields(obj: BaseModel) -> int:
+        """Count total fields in the model structure."""
+        count = 0
+        for field_name, field_info in obj.model_fields.items():
+            count += 1
+            value = getattr(obj, field_name)
+            if isinstance(value, BaseModel):
+                count += _count_total_fields(value)
+        return count
+
+    total_fields = _count_total_fields(object)
+    filled_fields = _count_filled_fields(object)
+    overall_completeness = filled_fields / total_fields if total_fields > 0 else 0
+
+    return {
+        "total_fields": total_fields,
+        "filled_fields": filled_fields,
+        "overall_completeness": overall_completeness,
+    }
+
+
+async def get_required_field_completeness(cv: UserCV) -> dict:
+    """
+    Calculate completeness specifically for required fields.
+    Returns detailed information about required field status.
+    """
+    required_presented = []
+    required_missing = []
+
+    # Check skills
+    if cv.skills:
+        required_presented.append("skills")
+        if cv.skills.hard_skills and len(cv.skills.hard_skills) > 0:
+            required_presented.append("skills.hard_skills")
+        else:
+            required_missing.append("skills.hard_skills")
+
+        if cv.skills.soft_skills and len(cv.skills.soft_skills) > 0:
+            required_presented.append("skills.soft_skills")
+        else:
+            required_missing.append("skills.soft_skills")
+    else:
+        required_missing.extend(["skills", "skills.hard_skills", "skills.soft_skills"])
+
+    # Check drivers
+    if cv.drivers:
+        required_presented.append("drivers")
+        if cv.drivers.goal:
+            required_presented.append("drivers.goal")
+        else:
+            required_missing.append("drivers.goal")
+    else:
+        required_missing.extend(["drivers", "drivers.goal"])
+
+    # Check preferences
+    if cv.preferences:
+        required_presented.append("preferences")
+        if cv.preferences.job:
+            required_presented.append("preferences.job")
+        else:
+            required_missing.append("preferences.job")
+    else:
+        required_missing.extend(["preferences", "preferences.job"])
+
+    # Calculate required completeness
+    required_completeness = len(required_presented) / len(REQUIRED_FIELDS)
+
+    return {
+        "required_fields": REQUIRED_FIELDS,
+        "required_presented": required_presented,
+        "required_missing": required_missing,
+        "required_completeness": required_completeness,
+        "all_required_complete": len(required_missing) == 0,
+    }
+
+
+async def get_all_field_status(cv: UserCV) -> dict:
+    """
+    Get comprehensive status of all possible fields in the CV.
+    Returns extracted and missing fields with required field indicators.
+    """
+    extracted_fields = []
+    missing_fields = []
+
+    # Define all possible fields with their required status
+    ALL_FIELDS = {
+        "skills": {"required": True, "description": "Skills section"},
+        "skills.hard_skills": {"required": True, "description": "Hard skills"},
+        "skills.soft_skills": {"required": True, "description": "Soft skills"},
+        "skills.tools": {"required": False, "description": "Tools and technologies"},
+        "skills.languages": {"required": False, "description": "Languages"},
+        "skills_and_experience_confirmation": {"required": False, "description": "Skills and experience confirmation"},
+        "drivers": {"required": True, "description": "Personal drivers and motivation"},
+        "drivers.goal": {"required": True, "description": "Personal goal"},
+        "drivers.dream": {"required": False, "description": "Personal dream"},
+        "drivers.interests": {"required": False, "description": "Interests and hobbies"},
+        "preferences": {"required": True, "description": "Job preferences"},
+        "preferences.job": {"required": True, "description": "Job preferences"},
+        "preferences.job.grade": {"required": False, "description": "Job grade/level"},
+        "preferences.job.format": {"required": False, "description": "Work format"},
+        "preferences.job.type": {"required": False, "description": "Job type"},
+        "preferences.job.salary_from": {"required": False, "description": "Minimum salary"},
+        "preferences.job.salary_to": {"required": False, "description": "Maximum salary"},
+        "preferences.job.salary_unit": {"required": False, "description": "Salary currency"},
+        "preferences.job.locations": {"required": False, "description": "Preferred locations"},
+        "preferences.job.industries": {"required": False, "description": "Preferred industries"},
+        "preferences.job.segments": {"required": False, "description": "Business segments"},
+        "preferences.job.company_size": {"required": False, "description": "Company size"},
+        "preferences.job.schedule": {"required": False, "description": "Work schedule"},
+        "preferences.education": {"required": False, "description": "Education preferences"},
+        "preferences.education.formats": {"required": False, "description": "Education formats"},
+        "preferences.education.topics": {"required": False, "description": "Education topics"},
+        "preferences.education.providers": {"required": False, "description": "Education providers"},
+        "preferences.education.duration_weeks_from": {"required": False, "description": "Min education duration"},
+        "preferences.education.duration_weeks_to": {"required": False, "description": "Max education duration"},
+        "preferences.education.price_from": {"required": False, "description": "Min education price"},
+        "preferences.education.price_to": {"required": False, "description": "Max education price"},
+        "preferences.education.price_unit": {"required": False, "description": "Education price currency"},
+        "preferences.education.certificates_required": {"required": False, "description": "Certificates required"},
+    }
+
+    # Check skills section
+    if cv.skills:
+        extracted_fields.append({"field": "skills", "required": True, "description": "Skills section"})
+
+        if cv.skills.hard_skills and len(cv.skills.hard_skills) > 0:
+            extracted_fields.append({"field": "skills.hard_skills", "required": True, "description": "Hard skills"})
+        else:
+            missing_fields.append({"field": "skills.hard_skills", "required": True, "description": "Hard skills"})
+
+        if cv.skills.soft_skills and len(cv.skills.soft_skills) > 0:
+            extracted_fields.append({"field": "skills.soft_skills", "required": True, "description": "Soft skills"})
+        else:
+            missing_fields.append({"field": "skills.soft_skills", "required": True, "description": "Soft skills"})
+
+        if cv.skills.tools and len(cv.skills.tools) > 0:
+            extracted_fields.append({"field": "skills.tools", "required": False, "description": "Tools and technologies"})
+        else:
+            missing_fields.append({"field": "skills.tools", "required": False, "description": "Tools and technologies"})
+
+        if cv.skills.languages and len(cv.skills.languages) > 0:
+            extracted_fields.append({"field": "skills.languages", "required": False, "description": "Languages"})
+        else:
+            missing_fields.append({"field": "skills.languages", "required": False, "description": "Languages"})
+    else:
+        missing_fields.extend([
+            {"field": "skills", "required": True, "description": "Skills section"},
+            {"field": "skills.hard_skills", "required": True, "description": "Hard skills"},
+            {"field": "skills.soft_skills", "required": True, "description": "Soft skills"},
+            {"field": "skills.tools", "required": False, "description": "Tools and technologies"},
+            {"field": "skills.languages", "required": False, "description": "Languages"}
+        ])
+
+    # Check skills and experience confirmation
+    if cv.skills_and_experience_confirmation:
+        extracted_fields.append({"field": "skills_and_experience_confirmation", "required": False, "description": "Skills and experience confirmation"})
+    else:
+        missing_fields.append({"field": "skills_and_experience_confirmation", "required": False, "description": "Skills and experience confirmation"})
+
+    # Check drivers section
+    if cv.drivers:
+        extracted_fields.append({"field": "drivers", "required": True, "description": "Personal drivers and motivation"})
+
+        if cv.drivers.goal:
+            extracted_fields.append({"field": "drivers.goal", "required": True, "description": "Personal goal"})
+        else:
+            missing_fields.append({"field": "drivers.goal", "required": True, "description": "Personal goal"})
+
+        if cv.drivers.dream:
+            extracted_fields.append({"field": "drivers.dream", "required": False, "description": "Personal dream"})
+        else:
+            missing_fields.append({"field": "drivers.dream", "required": False, "description": "Personal dream"})
+
+        if cv.drivers.interests and len(cv.drivers.interests) > 0:
+            extracted_fields.append({"field": "drivers.interests", "required": False, "description": "Interests and hobbies"})
+        else:
+            missing_fields.append({"field": "drivers.interests", "required": False, "description": "Interests and hobbies"})
+    else:
+        missing_fields.extend([
+            {"field": "drivers", "required": True, "description": "Personal drivers and motivation"},
+            {"field": "drivers.goal", "required": True, "description": "Personal goal"},
+            {"field": "drivers.dream", "required": False, "description": "Personal dream"},
+            {"field": "drivers.interests", "required": False, "description": "Interests and hobbies"}
+        ])
+
+    # Check preferences section
+    if cv.preferences:
+        extracted_fields.append({"field": "preferences", "required": True, "description": "Job preferences"})
+
+        if cv.preferences.job:
+            extracted_fields.append({"field": "preferences.job", "required": True, "description": "Job preferences"})
+
+            # Check job preferences sub-fields
+            job_prefs = [
+                ("grade", "Job grade/level"),
+                ("format", "Work format"),
+                ("type", "Job type"),
+                ("salary_from", "Minimum salary"),
+                ("salary_to", "Maximum salary"),
+                ("salary_unit", "Salary currency"),
+                ("locations", "Preferred locations"),
+                ("industries", "Preferred industries"),
+                ("segments", "Business segments"),
+                ("company_size", "Company size"),
+                ("schedule", "Work schedule")
+            ]
+
+            for field, desc in job_prefs:
+                value = getattr(cv.preferences.job, field, None)
+                if value is not None and (not isinstance(value, list) or len(value) > 0):
+                    extracted_fields.append({"field": f"preferences.job.{field}", "required": False, "description": desc})
+                else:
+                    missing_fields.append({"field": f"preferences.job.{field}", "required": False, "description": desc})
+
+        else:
+            missing_fields.append({"field": "preferences.job", "required": True, "description": "Job preferences"})
+            # Add all job sub-fields as missing
+            job_subfields = [
+                ("grade", "Job grade/level"),
+                ("format", "Work format"),
+                ("type", "Job type"),
+                ("salary_from", "Minimum salary"),
+                ("salary_to", "Maximum salary"),
+                ("salary_unit", "Salary currency"),
+                ("locations", "Preferred locations"),
+                ("industries", "Preferred industries"),
+                ("segments", "Business segments"),
+                ("company_size", "Company size"),
+                ("schedule", "Work schedule")
+            ]
+            for field, desc in job_subfields:
+                missing_fields.append({"field": f"preferences.job.{field}", "required": False, "description": desc})
+
+        if cv.preferences.education:
+            extracted_fields.append({"field": "preferences.education", "required": False, "description": "Education preferences"})
+
+            # Check education preferences sub-fields
+            edu_prefs = [
+                ("formats", "Education formats"),
+                ("topics", "Education topics"),
+                ("providers", "Education providers"),
+                ("duration_weeks_from", "Min education duration"),
+                ("duration_weeks_to", "Max education duration"),
+                ("price_from", "Min education price"),
+                ("price_to", "Max education price"),
+                ("price_unit", "Education price currency"),
+                ("certificates_required", "Certificates required")
+            ]
+
+            for field, desc in edu_prefs:
+                value = getattr(cv.preferences.education, field, None)
+                if value is not None and (not isinstance(value, list) or len(value) > 0):
+                    extracted_fields.append({"field": f"preferences.education.{field}", "required": False, "description": desc})
+                else:
+                    missing_fields.append({"field": f"preferences.education.{field}", "required": False, "description": desc})
+
+        else:
+            missing_fields.append({"field": "preferences.education", "required": False, "description": "Education preferences"})
+            # Add all education sub-fields as missing
+            edu_subfields = [
+                ("formats", "Education formats"),
+                ("topics", "Education topics"),
+                ("providers", "Education providers"),
+                ("duration_weeks_from", "Min education duration"),
+                ("duration_weeks_to", "Max education duration"),
+                ("price_from", "Min education price"),
+                ("price_to", "Max education price"),
+                ("price_unit", "Education price currency"),
+                ("certificates_required", "Certificates required")
+            ]
+            for field, desc in edu_subfields:
+                missing_fields.append({"field": f"preferences.education.{field}", "required": False, "description": desc})
+
+    else:
+        missing_fields.extend([
+            {"field": "preferences", "required": True, "description": "Job preferences"},
+            {"field": "preferences.job", "required": True, "description": "Job preferences"},
+            {"field": "preferences.education", "required": False, "description": "Education preferences"}
+        ])
+
+    # Ensure consistency: extracted + missing should equal total
+    actual_total = len(extracted_fields) + len(missing_fields)
+
+    return {
+        "extracted_fields": extracted_fields,
+        "missing_fields": missing_fields,
+        "total_fields": actual_total,  # Use actual count instead of predefined
+        "total_extracted": len(extracted_fields),
+        "total_missing": len(missing_fields)
+    }
 
 
 @app.post("/process_resume")
-async def process_resume(resume: UploadFile = File(...)):
+async def process_resume(user_id: str, resume: UploadFile = File(...)):
     """Process uploaded resume PDF and extract information."""
     logger = app.state.logger
     await logger.info(f"Received resume upload: {resume.filename}")
@@ -160,23 +517,34 @@ async def process_resume(resume: UploadFile = File(...)):
 
         # Use CV builder agent to extract structured data
         cv = await extract_user_cv_from_context(pdf_text)
+        users[user_id].cv = cv  # Store CV in user profile
+
+        presented_fields_info = await get_object_completeness(cv)
+        required_completeness = await get_required_field_completeness(cv)
+        all_field_status = await get_all_field_status(cv)
 
         response = {
+            "success": True,
+            "totalFields": presented_fields_info["total_fields"],
+            "filledFields": presented_fields_info["filled_fields"],
+            "overallCompleteness": presented_fields_info["overall_completeness"],
+            "isFull": presented_fields_info["overall_completeness"] == 1.0,
+            "requiredCompleteness": required_completeness["required_completeness"],
+            "requiredFields": required_completeness["required_fields"],
+            "requiredPresented": required_completeness["required_presented"],
+            "requiredMissing": required_completeness["required_missing"],
+            "allRequiredComplete": required_completeness["all_required_complete"],
+            "allFields": all_field_status,
             "cv": cv.model_dump(),
-            "isFull": False,
-            "extractedFields": list(cv.model_dump().keys()),
-            "missingFields": []
         }
 
         return response
 
     except Exception as e:
-        await logger.error(f"Error processing resume: {str(e)}")
+        await logger.error(f"Error processing resume: {e}")
         return {
-            "error": "Failed to process resume",
-            "extractedFields": [],
-            "missingFields": ["all"],
-            "isFull": False,
+            "success": False,
+            "message": f"Error processing resume: {e}",
         }
 
 

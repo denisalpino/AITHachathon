@@ -35,13 +35,14 @@ export const useChat = (endpoint: string = '/chat_base_agent') => {
 
     try {
       const apiBaseUrl = (import.meta as any).env?.VITE_API_BASE_URL || 'http://localhost:8000';
-      const params = new URLSearchParams({
-        message: userMessage.content,
-        thread_id: threadId,
-        user_id: userId
-      });
-      const response = await fetch(`${apiBaseUrl}${endpoint}?${params}`, {
-        method: 'POST'
+      const formData = new FormData();
+      formData.append('message', userMessage.content);
+      formData.append('thread_id', threadId);
+      formData.append('user_id', userId);
+
+      const response = await fetch(`${apiBaseUrl}${endpoint}`, {
+        method: 'POST',
+        body: formData
       });
 
       if (!response.body) {

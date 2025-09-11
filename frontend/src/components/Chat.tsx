@@ -1,10 +1,14 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useChat } from '../hooks/useChat';
 import Settings from './Settings';
 import Message from './Message';
 import ChatInput from './ChatInput';
 
 const Chat: React.FC = () => {
+  const location = useLocation();
+  const passedUserId = location.state?.userId;
+
   const {
     messages,
     input,
@@ -17,6 +21,13 @@ const Chat: React.FC = () => {
     sendMessage,
     messagesEndRef
   } = useChat('/chat/onboarding');
+
+  // Set userId from navigation state if available
+  useEffect(() => {
+    if (passedUserId && passedUserId !== userId) {
+      setUserId(passedUserId);
+    }
+  }, [passedUserId, userId, setUserId]);
 
   return (
     <div className="App">
