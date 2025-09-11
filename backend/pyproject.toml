@@ -14,6 +14,7 @@ dependencies = [
     "langgraph-checkpoint-postgres>=2.0.23",
     "langgraph-swarm>=0.0.14",
     "mem0ai>=0.1.116",
+    "pdfplumber>=0.11.7",
     "psycopg>=3.2.9",
     "psycopg2>=2.9.10",
     "pydantic-settings>=2.10.1",

@@ -299,6 +299,7 @@ class AISettings(BaseSettings):
 
     yandex_gpt: YandexGPTSettings = YandexGPTSettings()
     yandex_embedder: YandexEmbedderSettings = YandexEmbedderSettings()
+    langgraph_checkpointer: LanggraphCheckpointerPostgresSettings = LanggraphCheckpointerPostgresSettings()
     langfuse: LangfuseSettings = LangfuseSettings()
     qdrant: QdrantSettings = QdrantSettings()
     neo4j: Neo4jSettings = Neo4jSettings()

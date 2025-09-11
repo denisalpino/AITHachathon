@@ -10,12 +10,14 @@ import sys
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
+import pdfplumber  # Added for PDF text extraction
 from fastapi import FastAPI, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from langchain_core.tools.structured import StructuredTool
 from langchain_openai import ChatOpenAI
 from langfuse._client.client import Langfuse
+from langgraph.checkpoint.postgres.aio import AsyncConnectionPool, AsyncPostgresSaver
 from langfuse.langchain import CallbackHandler
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.prebuilt import create_react_agent
@@ -43,12 +45,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     Handles startup and shutdown events.
     """
-    global logger
-    global settings
-
     # Setup logging
-    logger = await setup_logger(__name__)
-    app.state.logger = logger
+    app.state.logger = await setup_logger(__name__)
 
     # Startup
     await app.state.logger.info("Starting up application...")
@@ -66,33 +64,39 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     )
 
     # Initialize agentic components
-    await app.state.logger.info("Setting up memory checkpointer...")
-    memory_saver = MemorySaver()
+    await app.state.logger.info("Setting up PostgreSQL checkpointer for memory persistence...")
+    async with AsyncConnectionPool(
+        conninfo=settings.ai.langgraph_checkpointer.connection_string,
+        kwargs={"autocommit": True},
+    ) as pool:
+        postgres_saver = AsyncPostgresSaver(pool)
+        await postgres_saver.setup()
 
-    # Set up the base language model (YandexGPT)
-    await app.state.logger.info("Setting up base YandexGPT wrapper...")
-    llm = ChatOpenAI(
-        api_key=settings.ai.yandex_gpt.api_key,
-        base_url=settings.ai.yandex_gpt.base_url,
-        model_name=settings.ai.yandex_gpt.model_name,
-    )
+        # Set up the base language model (YandexGPT)
+        await app.state.logger.info("Setting up base YandexGPT wrapper...")
+        llm = ChatOpenAI(
+            api_key=settings.ai.yandex_gpt.api_key,
+            base_url=settings.ai.yandex_gpt.base_url,
+            model_name=settings.ai.yandex_gpt.model_name,
+        )
 
-    # Set up CV builder agent
-    await app.state.logger.info("Setting up CV builder agent...")
-    app.state.cv_builder = user_cv_builder.compile()
+        # Set up CV builder agent
+        await app.state.logger.info("Setting up CV builder agent...")
+        app.state.cv_builder = user_cv_builder.compile()
 
-    # Set up onboarding agent
-    await app.state.logger.info("Setting up onboarding agent...")
-    app.state.onboarding = create_react_agent(
-        model=llm,
-        tools=onboarding_tools,
-        prompt=onboarding_prompt_template,
-        state_schema=OnboardingState,
-    )
+        # Set up onboarding agent
+        await app.state.logger.info("Setting up onboarding agent...")
+        app.state.onboarding = create_react_agent(
+            model=llm,
+            tools=onboarding_tools,
+            prompt=onboarding_prompt_template,
+            state_schema=OnboardingState,
+            checkpointer=postgres_saver,
+        )
 
-    # Finalize startup
-    await app.state.logger.info("Application startup complete!")
-    yield
+        # Finalize startup
+        await app.state.logger.info("Application startup complete!")
+        yield
 
     # Shutdown
     await app.state.logger.info("Application shutdown")
@@ -110,102 +114,6 @@ app.add_middleware(
     allow_methods=settings.app.cors.allow_methods,
     allow_headers=settings.app.cors.allow_headers,
 )
-
-
-@app.post("/chat/onboarding")
-async def chat_onboarding(message: str, thread_id: str, user_id: str) -> StreamingResponse:
-    """Chat with the onboarding agent."""
-    logger = app.state.logger
-    await logger.info(f"Received onboarding chat message: {message}")
-
-    # Prepare inputs and configuration for the agent call
-    inputs = {
-        "messages": [{"role": "user", "content": message}],
-        "user_id": user_id,
-    }
-    config = {
-        "configurable": {"thread_id": thread_id, "user_id": user_id},
-        "callbacks": [app.state.langfuse_callback_handler],
-        "run_name": "process-onboarding-chat-message",
-        "metadata": {
-            "langfuse_session_id": thread_id,
-            "langfuse_user_id": user_id,
-            "langfuse_tags": ["chat", "fastapi", "onboarding"],
-        },
-    }
-
-    async def generate():
-        # Stream events from the agent call
-        async for event in app.state.onboarding.astream(
-            inputs,
-            config=config,
-            stream_mode="messages",
-        ):
-            await logger.debug(event)
-            # Serialize the event
-            message_obj = event[0]
-            metadata = event[1]
-            message_dict = message_obj.dict() if hasattr(message_obj, "dict") else str(message_obj)
-            # Yield as newline-delimited JSON
-            yield json.dumps({"message": message_dict, "metadata": metadata}) + "\n"
-
-    return StreamingResponse(generate(), media_type="application/x-ndjson")
-
-
-@app.post("/process_resume")
-async def process_resume(resume: UploadFile = File(...)):
-    """Process uploaded resume PDF and extract information."""
-    logger = app.state.logger
-    await logger.info(f"Received resume upload: {resume.filename}")
-
-    try:
-        # Read the PDF content
-        content = await resume.read()
-
-        # Try to extract text, but handle binary data gracefully
-        try:
-            pdf_text = content.decode("utf-8")
-        except UnicodeDecodeError:
-            try:
-                pdf_text = content.decode("latin-1")
-            except UnicodeDecodeError:
-                pdf_text = f"Binary PDF content ({len(content)} bytes)"
-
-        await logger.info(f"Extracted PDF text: {pdf_text[:500]}...")  # Log first 500 chars
-
-        # Use CV builder agent to extract structured data
-        result = await app.state.cv_builder.ainvoke({
-            "text": pdf_text,
-            "iterations_left": 3
-        })
-
-        cv = result.get("cv")
-        if cv:
-            # Return the extracted CV
-            response = {
-                "cv": cv.model_dump(),
-                "isFull": True,  # Assume full if extracted
-                "extractedFields": list(cv.model_dump().keys()),
-                "missingFields": []
-            }
-        else:
-            response = {
-                "error": "Failed to extract CV",
-                "extractedFields": [],
-                "missingFields": ["all"],
-                "isFull": False,
-            }
-
-        return response
-
-    except Exception as e:
-        await logger.error(f"Error processing resume: {str(e)}")
-        return {
-            "error": "Failed to process resume",
-            "extractedFields": [],
-            "missingFields": ["all"],
-            "isFull": False,
-        }
 
 
 @app.post("/init_user")
@@ -250,7 +158,93 @@ async def get_user_profile(user_id: str):
     return {"success": True, "profile": profile_data}
 
 
-@app.get("/")
-async def root() -> dict[str, str]:
-    """Root endpoint."""
-    return {"message": "Backend API is running"}
+@app.post("/process_resume")
+async def process_resume(resume: UploadFile = File(...)):
+    """Process uploaded resume PDF and extract information."""
+    logger = app.state.logger
+    await logger.info(f"Received resume upload: {resume.filename}")
+
+    try:
+        # Extract text from PDF using pdfplumber
+        with pdfplumber.open(resume.file) as pdf:
+            pdf_text = ""
+            for page in pdf.pages:
+                page_text = page.extract_text()
+                if page_text:
+                    pdf_text += page_text + "\n"
+
+        await logger.info(f"Extracted PDF text: {pdf_text[:500]}...")  # Log first 500 chars
+
+        # Use CV builder agent to extract structured data
+        result = await app.state.cv_builder.ainvoke({
+            "text": pdf_text,
+            "iterations_left": 3
+        })
+
+        cv = result.get("cv")
+        if cv:
+            # Return the extracted CV
+            response = {
+                "cv": cv.model_dump(),
+                "isFull": True,  # Assume full if extracted
+                "extractedFields": list(cv.model_dump().keys()),
+                "missingFields": []
+            }
+        else:
+            response = {
+                "error": "Failed to extract CV",
+                "extractedFields": [],
+                "missingFields": ["all"],
+                "isFull": False,
+            }
+
+        return response
+
+    except Exception as e:
+        await logger.error(f"Error processing resume: {str(e)}")
+        return {
+            "error": "Failed to process resume",
+            "extractedFields": [],
+            "missingFields": ["all"],
+            "isFull": False,
+        }
+
+
+@app.post("/chat/onboarding")
+async def chat_onboarding(message: str, thread_id: str, user_id: str) -> StreamingResponse:
+    """Chat with the onboarding agent."""
+    logger = app.state.logger
+    await logger.info(f"Received onboarding chat message: {message}")
+
+    # Prepare inputs and configuration for the agent call
+    inputs = {
+        "messages": [{"role": "user", "content": message}],
+        "user_id": user_id,
+    }
+    config = {
+        "configurable": {"thread_id": thread_id, "user_id": user_id},
+        "callbacks": [app.state.langfuse_callback_handler],
+        "run_name": "process-onboarding-chat-message",
+        "metadata": {
+            "langfuse_session_id": thread_id,
+            "langfuse_user_id": user_id,
+            "langfuse_tags": ["chat", "fastapi", "onboarding"],
+        },
+    }
+
+    async def generate():
+        # Stream events from the agent call
+        async for event in app.state.onboarding.astream(
+            inputs,
+            config=config,
+            stream_mode="messages",
+        ):
+            await logger.debug(event)
+            # Serialize the event
+            message_obj = event[0]
+            metadata = event[1]
+            message_dict = message_obj.dict() if hasattr(message_obj, "dict") else str(message_obj)
+            # Yield as newline-delimited JSON
+            yield json.dumps({"message": message_dict, "metadata": metadata}) + "\n"
+
+    return StreamingResponse(generate(), media_type="application/x-ndjson")

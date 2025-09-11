@@ -68,11 +68,13 @@ onboarding_tools = [
         name="call_cv_builder",
         description="Используйте этот инструмент для передачи сообщений в рабочий процесс CV Builder и сохранения извлеченного CV.",
         coroutine=call_cv_builder,
+        args_schema={}
     ),
     StructuredTool(
         name="finalize_onboarding",
         description="Используйте этот инструмент для завершения процесса онбординга после сбора всей информации.",
         coroutine=finalize_onboarding,
+        args_schema={}
     ),
 ]
 
