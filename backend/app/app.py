@@ -56,13 +56,13 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Initialize LangFuse for tracing and monitoring
     await app.state.logger.info("Initializing LangFuse client for tracing...")
     app.state.langfuse_client = Langfuse(
-        public_key=settings.langfuse.public_key,
-        secret_key=settings.langfuse.secret_key,
-        host=settings.langfuse.base_url,
-        tracing_enabled=settings.langfuse.enabled,
+        public_key=settings.ai.langfuse.public_key,
+        secret_key=settings.ai.langfuse.secret_key,
+        host=settings.ai.langfuse.base_url,
+        tracing_enabled=settings.ai.langfuse.enabled,
     )
     app.state.langfuse_callback_handler = CallbackHandler(
-        public_key=settings.langfuse.public_key,
+        public_key=settings.ai.langfuse.public_key,
     )
 
     # Initialize agentic components
@@ -72,9 +72,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Set up the base language model (YandexGPT)
     await app.state.logger.info("Setting up base YandexGPT wrapper...")
     llm = ChatOpenAI(
-        api_key=settings.yandex_gpt.api_key,
-        base_url=settings.yandex_gpt.base_url,
-        model_name=settings.yandex_gpt.model_name,
+        api_key=settings.ai.yandex_gpt.api_key,
+        base_url=settings.ai.yandex_gpt.base_url,
+        model_name=settings.ai.yandex_gpt.model_name,
     )
 
     # Set up CV builder agent
@@ -105,10 +105,10 @@ app = FastAPI(lifespan=lifespan)
 # Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors.origins,
-    allow_credentials=settings.cors.allow_credentials,
-    allow_methods=settings.cors.allow_methods,
-    allow_headers=settings.cors.allow_headers,
+    allow_origins=settings.app.cors.origins,
+    allow_credentials=settings.app.cors.allow_credentials,
+    allow_methods=settings.app.cors.allow_methods,
+    allow_headers=settings.app.cors.allow_headers,
 )
 
 
