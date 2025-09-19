@@ -1,13 +1,15 @@
-name: job_extractor
+name: '{{ env.JOB_EXTRACTOR_NAME | default("job_extractor") }}'
 description: The agent's task is to extract additional fields from the job description in a structured manner to enrich the initial job data structure.
 llm:
-  model: qwen3-4b-gptq
+  model: '{{ env.VLLM_ALIAS | default("qwen3-4b-gptq") }}'
   api_key: EMPTY
+  base_url: http://localhost:8000/v1
   temperature: 0.1
   top_p: 0.9
-  batch_size: 10
+  batch_size: {{env.VLLM_BATCH_SIZE | default(10) }}
   max_tokens: 1536
 prompts:
+  chat_template: chat_template.j2
   system: system.j2
   user: user.j2
-  chat_template: chat_template.j2
+tools: null

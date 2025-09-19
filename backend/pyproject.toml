@@ -50,6 +50,7 @@ select = [
 ignore = [
   "D212", # Multi-line summary should start at first line
   "RUF001", # Ignore checking of Cyrillic characters
+  "UP047", # Allow "-> None" return type annotations
 ]
 mccabe.max-complexity = 10 # McCabe threshold
 
